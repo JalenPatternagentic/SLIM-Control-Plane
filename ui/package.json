@@ -1,0 +1,19 @@
+{
+  "name": "slim-control-plane-ui",
+  "version": "1.0.0",
+  "description": "SLIM Control Plane Web UI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.9.0",
+    "@grpc/proto-loader": "^0.7.0"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "author": "SLIM Team",
+  "license": "Apache-2.0"
+}

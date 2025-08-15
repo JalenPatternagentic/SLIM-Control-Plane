@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Plane Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0e27;
+            --bg-secondary: #151932;
+            --bg-card: #1e2139;
+            --text-primary: #ffffff;
+            --text-secondary: #8892b0;
+            --accent: #64ffda;
+            --success: #4ade80;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --border: #2a2f4c;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .app {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s ease;
+        }
+
+        .logo {
+            padding: 24px;
+            border-bottom: 1px solid var(--border);
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(135deg, var(--accent) 0%, #64b5ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-menu {
+            flex: 1;
+            padding: 20px 0;
+        }
+
+        .nav-item {
+            padding: 14px 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-secondary);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 3px;
+            background: var(--accent);
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+        }
+
+        .nav-item:hover {
+            background: rgba(100, 255, 218, 0.1);
+            color: var(--text-primary);
+        }
+
+        .nav-item.active {
+            background: rgba(100, 255, 218, 0.15);
+            color: var(--accent);
+        }
+
+        .nav-item.active::before {
+            transform: translateX(0);
+        }
+
+        .nav-icon {
+            width: 20px;
+            height: 20px;
+            opacity: 0.8;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px 32px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-title {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, #64b5ff 100%);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(100, 255, 218, 0.3);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .content {
+            flex: 1;
+            padding: 32px;
+            overflow-y: auto;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .card {
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            transform: translateX(-100%);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border-color: var(--accent);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .card-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .card-change {
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .positive {
+            color: var(--success);
+        }
+
+        .negative {
+            color: var(--danger);
+        }
+
+        /* Status Indicators */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-badge.healthy {
+            background: rgba(74, 222, 128, 0.2);
+            color: var(--success);
+        }
+
+        .status-badge.warning {
+            background: rgba(251, 191, 36, 0.2);
+            color: var(--warning);
+        }
+
+        .status-badge.critical {
+            background: rgba(248, 113, 113, 0.2);
+            color: var(--danger);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Node List */
+        .node-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .node-item {
+            background: rgba(21, 25, 50, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .node-item:hover {
+            background: rgba(100, 255, 218, 0.05);
+            border-color: var(--accent);
+        }
+
+        .node-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .node-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent) 0%, #64b5ff 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .node-details h3 {
+            margin-bottom: 4px;
+            font-size: 16px;
+        }
+
+        .node-details p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        /* Route Designer */
+        .route-designer {
+            background: rgba(21, 25, 50, 0.5);
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .designer-placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .designer-placeholder svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        /* Metrics Chart */
+        .chart-container {
+            height: 300px;
+            position: relative;
+            margin-top: 20px;
+        }
+
+        .chart-placeholder {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, rgba(100, 255, 218, 0.1) 0%, transparent 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: flex-end;
+            padding: 20px;
+            gap: 8px;
+        }
+
+        .chart-bar {
+            flex: 1;
+            background: linear-gradient(180deg, var(--accent) 0%, rgba(100, 255, 218, 0.3) 100%);
+            border-radius: 4px 4px 0 0;
+            animation: growBar 1s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes growBar {
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Logs */
+        .log-container {
+            background: rgba(10, 14, 39, 0.8);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 12px;
+        }
+
+        .log-time {
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .log-level {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .log-level.info {
+            background: rgba(100, 255, 218, 0.2);
+            color: var(--accent);
+        }
+
+        .log-level.warn {
+            background: rgba(251, 191, 36, 0.2);
+            color: var(--warning);
+        }
+
+        .log-level.error {
+            background: rgba(248, 113, 113, 0.2);
+            color: var(--danger);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 32px;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid var(--border);
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            margin-bottom: 24px;
+        }
+
+        .modal-title {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            background: rgba(21, 25, 50, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            background: rgba(100, 255, 218, 0.05);
+        }
+
+        .modal-footer {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 24px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 70px;
+            }
+
+            .logo {
+                font-size: 18px;
+                padding: 20px 16px;
+            }
+
+            .nav-item span {
+                display: none;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 2v10l4 2"/>
+                </svg>
+                <span>Control Plane</span>
+            </div>
+            <nav class="nav-menu">
+                <div class="nav-item active" data-page="dashboard">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7"/>
+                        <rect x="14" y="3" width="7" height="7"/>
+                        <rect x="14" y="14" width="7" height="7"/>
+                        <rect x="3" y="14" width="7" height="7"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </div>
+                <div class="nav-item" data-page="nodes">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="5" r="3"/>
+                        <circle cx="4" cy="19" r="3"/>
+                        <circle cx="20" cy="19" r="3"/>
+                        <path d="M12 8v8M4 16l5-7M15 9l5 7"/>
+                    </svg>
+                    <span>Node Manager</span>
+                </div>
+                <div class="nav-item" data-page="routes">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 12h18m-9-9v18"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                    <span>Route Designer</span>
+                </div>
+                <div class="nav-item" data-page="monitoring">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                    </svg>
+                    <span>Monitoring</span>
+                </div>
+                <div class="nav-item" data-page="config">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M12 1v6m0 6v6m4.22-13.22l4.24 4.24M1.54 7.76l4.24 4.24m12.44 0l4.24 4.24M1.54 16.24l4.24-4.24"/>
+                    </svg>
+                    <span>Configuration</span>
+                </div>
+                <div class="nav-item" data-page="logs">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                    <span>Logs Viewer</span>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="header">
+                <h1 class="page-title">Dashboard</h1>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" id="refresh-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2v10l4 2"/>
+                            <circle cx="12" cy="12" r="10"/>
+                        </svg>
+                        Refresh
+                    </button>
+                    <button class="btn btn-primary" id="add-node-btn" onclick="showModal()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"/>
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        Add Node
+                    </button>
+                </div>
+            </header>
+
+            <div class="content" id="content">
+                <!-- Dashboard Content -->
+                <div id="dashboard-page" class="page-content">
+                    <div class="dashboard-grid">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">System Status</h3>
+                                <span class="status-badge healthy">
+                                    <span class="status-dot"></span>
+                                    Healthy
+                                </span>
+                            </div>
+                            <div class="card-value">99.98%</div>
+                            <div class="card-change positive">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+                                    <polyline points="17 6 23 6 23 12"/>
+                                </svg>
+                                0.02% from last hour
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Active Nodes</h3>
+                            </div>
+                            <div class="card-value">24</div>
+                            <div class="card-change positive">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/>
+                                    <polyline points="17 18 23 18 23 12"/>
+                                </svg>
+                                +3 nodes today
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Total Routes</h3>
+                            </div>
+                            <div class="card-value">142</div>
+                            <div class="card-change">
+                                <span style="color: var(--text-secondary)">No change</span>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Avg Response Time</h3>
+                            </div>
+                            <div class="card-value">23ms</div>
+                            <div class="card-change positive">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/>
+                                    <polyline points="17 18 23 18 23 12"/>
+                                </svg>
+                                -5ms improvement
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Traffic Overview</h3>
+                        </div>
+                        <div class="chart-container">
+                            <div class="chart-placeholder">
+                                <div class="chart-bar" style="height: 60%; animation-delay: 0.1s;"></div>
+                                <div class="chart-bar" style="height: 75%; animation-delay: 0.2s;"></div>
+                                <div class="chart-bar" style="height: 45%; animation-delay: 0.3s;"></div>
+                                <div class="chart-bar" style="height: 85%; animation-delay: 0.4s;"></div>
+                                <div class="chart-bar" style="height: 65%; animation-delay: 0.5s;"></div>
+                                <div class="chart-bar" style="height: 90%; animation-delay: 0.6s;"></div>
+                                <div class="chart-bar" style="height: 70%; animation-delay: 0.7s;"></div>
+                                <div class="chart-bar" style="height: 80%; animation-delay: 0.8s;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Node Manager Page -->
+                <div id="nodes-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Node List</h3>
+                        </div>
+                        <div class="node-list">
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-icon">🖥️</div>
+                                    <div class="node-details">
+                                        <h3>node-us-east-1</h3>
+                                        <p>IP: 192.168.1.101 | Region: US East</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge healthy">
+                                    <span class="status-dot"></span>
+                                    Active
+                                </span>
+                            </div>
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-icon">🖥️</div>
+                                    <div class="node-details">
+                                        <h3>node-eu-west-1</h3>
+                                        <p>IP: 192.168.2.201 | Region: EU West</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge healthy">
+                                    <span class="status-dot"></span>
+                                    Active
+                                </span>
+                            </div>
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-icon">🖥️</div>
+                                    <div class="node-details">
+                                        <h3>node-ap-south-1</h3>
+                                        <p>IP: 192.168.3.301 | Region: AP South</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge warning">
+                                    <span class="status-dot"></span>
+                                    High Load
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Route Designer Page -->
+                <div id="routes-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Visual Route Designer</h3>
+                        </div>
+                        <div class="route-designer">
+                            <div class="designer-placeholder">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M5 12h14M12 5v14"/>
+                                    <circle cx="5" cy="12" r="3"/>
+                                    <circle cx="19" cy="12" r="3"/>
+                                    <circle cx="12" cy="5" r="3"/>
+                                    <circle cx="12" cy="19" r="3"/>
+                                </svg>
+                                <h3>Drag and Drop Route Builder</h3>
+                                <p>Create routes by connecting nodes visually</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monitoring Page -->
+                <div id="monitoring-page" class="page-content" style="display: none;">
+                    <div class="dashboard-grid">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">CPU Usage</h3>
+                            </div>
+                            <div class="card-value">42%</div>
+                            <div class="chart-container" style="height: 100px;">
+                                <div class="chart-placeholder">
+                                    <div class="chart-bar" style="height: 40%;"></div>
+                                    <div class="chart-bar" style="height: 45%;"></div>
+                                    <div class="chart-bar" style="height: 42%;"></div>
+                                    <div class="chart-bar" style="height: 38%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Memory Usage</h3>
+                            </div>
+                            <div class="card-value">6.2 GB</div>
+                            <div class="chart-container" style="height: 100px;">
+                                <div class="chart-placeholder">
+                                    <div class="chart-bar" style="height: 60%;"></div>
+                                    <div class="chart-bar" style="height: 62%;"></div>
+                                    <div class="chart-bar" style="height: 58%;"></div>
+                                    <div class="chart-bar" style="height: 61%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Network I/O</h3>
+                            </div>
+                            <div class="card-value">125 Mbps</div>
+                            <div class="chart-container" style="height: 100px;">
+                                <div class="chart-placeholder">
+                                    <div class="chart-bar" style="height: 70%;"></div>
+                                    <div class="chart-bar" style="height: 85%;"></div>
+                                    <div class="chart-bar" style="height: 75%;"></div>
+                                    <div class="chart-bar" style="height: 80%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Active Alerts</h3>
+                        </div>
+                        <div class="node-list">
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-details">
+                                        <h3>High Memory Usage on node-ap-south-1</h3>
+                                        <p>Memory usage exceeded 85% threshold</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge warning">
+                                    <span class="status-dot"></span>
+                                    Warning
+                                </span>
+                            </div>
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-details">
+                                        <h3>Slow Response Time on Route /api/users</h3>
+                                        <p>Average response time > 500ms</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge critical">
+                                    <span class="status-dot"></span>
+                                    Critical
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Configuration Page -->
+                <div id="config-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">System Configuration</h3>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Cluster Name</label>
+                            <input type="text" class="form-input" value="production-cluster-01">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Default Timeout (ms)</label>
+                            <input type="number" class="form-input" value="5000">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Max Retries</label>
+                            <input type="number" class="form-input" value="3">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Load Balancing Strategy</label>
+                            <select class="form-input">
+                                <option>Round Robin</option>
+                                <option>Least Connections</option>
+                                <option>IP Hash</option>
+                                <option>Random</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Security Policies</h3>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Rate Limiting (req/min)</label>
+                            <input type="number" class="form-input" value="1000">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Enable CORS</label>
+                            <select class="form-input">
+                                <option>Enabled</option>
+                                <option>Disabled</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Authentication Provider</label>
+                            <select class="form-input">
+                                <option>JWT</option>
+                                <option>OAuth 2.0</option>
+                                <option>API Key</option>
+                                <option>Basic Auth</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Logs Page -->
+                <div id="logs-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">System Logs</h3>
+                            <div style="display: flex; gap: 12px;">
+                                <select class="form-input" style="width: auto;">
+                                    <option>All Levels</option>
+                                    <option>Info</option>
+                                    <option>Warning</option>
+                                    <option>Error</option>
+                                </select>
+                                <input type="text" class="form-input" placeholder="Search logs..." style="width: 300px;">
+                            </div>
+                        </div>
+                        <div class="log-container">
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:45</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Node node-us-east-1 successfully connected</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:44</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Health check completed for all nodes</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:42</span>
+                                <span class="log-level warn">WARN</span>
+                                <span>High memory usage detected on node-ap-south-1: 85.3%</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:40</span>
+                                <span class="log-level error">ERROR</span>
+                                <span>Failed to connect to database: Connection timeout after 5000ms</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:38</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Route /api/users registered successfully</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:36</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Configuration updated: Rate limiting set to 1000 req/min</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:34</span>
+                                <span class="log-level warn">WARN</span>
+                                <span>Slow query detected: /api/analytics took 523ms</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:32</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Automatic backup completed successfully</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:30</span>
+                                <span class="log-level info">INFO</span>
+                                <span>System startup complete. All services operational</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Add New Node</h2>
+                <p style="color: var(--text-secondary);">Configure a new node to join the cluster</p>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Node Name</label>
+                <input type="text" class="form-input" placeholder="e.g., node-us-west-2">
+            </div>
+            <div class="form-group">
+                <label class="form-label">IP Address</label>
+                <input type="text" class="form-input" placeholder="e.g., 192.168.1.100">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Region</label>
+                <select class="form-input">
+                    <option>US East</option>
+                    <option>US West</option>
+                    <option>EU West</option>
+                    <option>EU Central</option>
+                    <option>AP South</option>
+                    <option>AP Northeast</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Node Type</label>
+                <select class="form-input">
+                    <option>Worker</option>
+                    <option>Master</option>
+                    <option>Edge</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="hideModal()">Add Node</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Navigation
+        const navItems = document.querySelectorAll('.nav-item');
+        const pageTitle = document.querySelector('.page-title');
+        const pages = {
+            'dashboard': 'Dashboard',
+            'nodes': 'Node Manager',
+            'routes': 'Route Designer',
+            'monitoring': 'Monitoring',
+            'config': 'Configuration',
+            'logs': 'Logs Viewer'
+        };
+
+        navItems.forEach(item => {
+            item.addEventListener('click', () => {
+                const page = item.dataset.page;
+                
+                // Update active nav
+                navItems.forEach(nav => nav.classList.remove('active'));
+                item.classList.add('active');
+                
+                // Update page title
+                pageTitle.textContent = pages[page];
+                
+                // Show/hide pages
+                document.querySelectorAll('.page-content').forEach(content => {
+                    content.style.display = 'none';
+                });
+                document.getElementById(`${page}-page`).style.display = 'block';
+            });
+        });
+
+        // Modal
+        function showModal() {
+            document.getElementById('modal').classList.add('active');
+        }
+
+        function hideModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        // Close modal on background click
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) {
+                hideModal();
+            }
+        });
+
+        // Refresh button
+        document.getElementById('refresh-btn').addEventListener('click', () => {
+            location.reload();
+        });
+
+        // Simulate real-time updates
+        setInterval(() => {
+            // Update random metrics
+            const values = document.querySelectorAll('.card-value');
+            if (values.length > 0) {
+                const randomIndex = Math.floor(Math.random() * values.length);
+                const element = values[randomIndex];
+                const currentValue = parseFloat(element.textContent);
+                
+                if (!isNaN(currentValue)) {
+                    const change = (Math.random() - 0.5) * 2;
+                    element.textContent = (currentValue + change).toFixed(2) + '%';
+                }
+            }
+        }, 5000);
+
+        // Add new log entries
+        setInterval(() => {
+            const logContainer = document.querySelector('.log-container');
+            if (logContainer && document.getElementById('logs-page').style.display !== 'none') {
+                const levels = ['info', 'warn', 'error'];
+                const messages = [
+                    'Health check completed',
+                    'Route request processed',
+                    'Cache cleared successfully',
+                    'Node synchronized',
+                    'Configuration reloaded',
+                    'Metrics collected',
+                    'Backup initiated',
+                    'SSL certificate renewed'
+                ];
+                
+                const level = levels[Math.floor(Math.random() * levels.length)];
+                const message = messages[Math.floor(Math.random() * messages.length)];
+                const time = new Date().toISOString().replace('T', ' ').slice(0, 19);
+                
+                const logEntry = document.createElement('div');
+                logEntry.className = 'log-entry';
+                logEntry.innerHTML = `
+                    <span class="log-time">${time}</span>
+                    <span class="log-level ${level}">${level.toUpperCase()}</span>
+                    <span>${message}</span>
+                `;
+                
+                logContainer.insertBefore(logEntry, logContainer.firstChild);
+                
+                // Keep only last 20 logs
+                while (logContainer.children.length > 20) {
+                    logContainer.removeChild(logContainer.lastChild);
+                }
+            }
+        }, 3000);
+    </script>
+</body>
+</html>
