@@ -1,250 +1,233 @@
-# SLIM Control Plane
+# SLIM Control Plane with Integrated Dashboard
 
-A management layer and web interface for SLIM (Secure Lightweight Infrastructure for Messaging) systems. This repository provides containerized control plane services and a web dashboard that integrate with existing SLIM data plane deployments.
+This is the complete SLIM control plane with an integrated operational dashboard for monitoring distributed SLIM infrastructure across AWS regions.
 
-## Overview
+## 🚀 Complete Stack Overview
 
-The SLIM Control Plane extends SLIM data plane functionality with:
+Since this is part of the `pa-slim-agents` ecosystem, users have access to:
 
-- **Management APIs**: Northbound and southbound gRPC APIs for configuration and monitoring
-- **Web Dashboard**: Real-time monitoring interface with node management capabilities
-- **Container Orchestration**: Docker-based deployment with service discovery
-- **AWS ECS Integration**: Production deployment configurations for cloud environments
+### 🎯 **Control Plane** (This Directory)
+- SLIM federation coordinator
+- Node registration and management
+- Route management and message coordination
+- HTTP API (port 8080) and gRPC API (port 50051)
 
-## Architecture
+### 🤖 **Data Plane** (From pa-slim-agents)
+- Question agents (process incoming queries)
+- Answer agents (provide AI-powered responses)
+- SLIM protocol communication between agents
+- AWS ECS deployment configurations
 
-```
-Web UI (3000) <-> Control Plane (50051/50052) <-> Data Plane (46357/46358)
-   Node.js           Go Service                    Rust Binary
-   164MB             39.1MB                        42.6MB
-```
+### 📊 **Dashboard** (Newly Added)
+- **`ui/`** - Web dashboard for operational monitoring
+- **`dashboard-backend/`** - Go API server correlating control plane + AWS data
 
-### Components
+## 🚀 Quick Start (Complete Stack)
 
-1. **Control Plane Service** (`slim/control-plane:latest`)
-   - Go-based management service
-   - Northbound API (port 50051) for web UI communication
-   - Southbound API (port 50052) for data plane control
-   - Configuration management and health monitoring
-
-2. **Web UI Service** (`slim-ui:latest`)
-   - Node.js server with gRPC-to-HTTP proxy
-   - Real-time dashboard with multiple management pages
-   - Connection status monitoring and mock data fallbacks
-   - Responsive design with dark theme interface
-
-3. **Data Plane Integration**
-   - Connects to existing SLIM data plane containers
-   - Uses service discovery for seamless communication
-   - No modifications required to existing deployments
-
-## Quick Start
-
-### Prerequisites
-
-- Docker and Docker Compose
-- Existing SLIM data plane deployment
-- Node.js 18+ (for UI development)
-
-### Local Development
-
-1. **Clone and Setup**
-   ```bash
-   git clone <repository-url>
-   cd slim-control-plane
-   ```
-
-2. **Build Containers**
-   ```bash
-   # Build control plane (uses existing SLIM docker-bake.hcl)
-   docker buildx bake control-plane
-   
-   # Build web UI
-   docker build -t slim-ui:latest ./ui
-   ```
-
-3. **Start Services**
-   ```bash
-   docker-compose -f docker-compose.ui.yml up -d
-   ```
-
-4. **Access Dashboard**
-   - Web UI: http://localhost:3000
-   - Control Plane APIs: localhost:50051, localhost:50052
-
-### Production Deployment
-
-See [ECS_DEPLOYMENT_GUIDE.md](ECS_DEPLOYMENT_GUIDE.md) for AWS ECS deployment instructions.
-
-## Repository Structure
-
-```
-slim-control-plane/
-├── ui/                          # Web dashboard
-│   ├── index.html              # Main dashboard interface
-│   ├── app.js                  # Frontend JavaScript application
-│   ├── server.js               # Node.js server with gRPC proxy
-│   ├── package.json            # Node.js dependencies
-│   └── Dockerfile              # UI container definition
-├── control-plane/              # Go management service
-│   ├── Dockerfile              # Control plane container
-│   └── control-plane/          # Go source code and configs
-├── terraform/                  # Infrastructure as code
-│   └── main.tf                 # ECS deployment configuration
-├── docker-compose.ui.yml       # Local orchestration
-├── ECS_DEPLOYMENT_GUIDE.md     # AWS deployment guide
-├── LOCAL_TESTING_GUIDE.md      # Local development guide
-└── SLIM_UI_DEPLOYMENT_GUIDE.md # Architecture documentation
-```
-
-## Configuration
-
-### Environment Variables
-
-**Control Plane Container:**
-- `DATA_PLANE_HOST`: Hostname of SLIM data plane (default: data-plane.slim.local)
-- `DATA_PLANE_PORT`: Data plane control port (default: 46358)
-- `BIND_ADDRESS`: Service bind address (default: 0.0.0.0)
-
-**Web UI Container:**
-- `CONTROL_PLANE_HOST`: Control plane hostname (default: control-plane.slim.local)
-- `CONTROL_PLANE_PORT`: Control plane API port (default: 50051)
-- `NODE_ENV`: Runtime environment (default: production)
-
-### Network Ports
-
-- **3000**: Web UI HTTP interface
-- **50051**: Control plane northbound API (gRPC)
-- **50052**: Control plane southbound API (gRPC)
-- **46357**: Data plane message routing
-- **46358**: Data plane node control
-
-## Integration with Existing SLIM Deployments
-
-### Docker Networks
-
-The control plane connects to existing SLIM data plane containers through:
-
-1. **Shared Docker Networks**: Use `docker network create slim-network`
-2. **Service Discovery**: Automatic DNS resolution between containers
-3. **Port-based Communication**: Standard SLIM protocol ports
-
-### AWS ECS Integration
-
-For ECS deployments:
-
-1. **Same Cluster**: Deploy control plane services to existing SLIM cluster
-2. **Service Discovery**: Use ECS service discovery for inter-service communication
-3. **Security Groups**: Configure network access between services
-4. **Load Balancing**: ALB integration for web UI access
-
-## Development
-
-### Web UI Development
-
+### Step 1: Start SLIM Control Plane
 ```bash
+# Start the control plane (your existing workflow)
+./start-control-plane.sh
+# This starts on ports 8080 (HTTP) and 50051 (gRPC)
+```
+
+### Step 2: Deploy SLIM Agents (Data Plane)
+```bash
+# Deploy question and answer agents to AWS ECS
+# (Use your existing pa-slim-agents deployment process)
+
+# Or run agents locally for development:
+cd ../data-plane
+go run cmd/question-agent/main.go &
+go run cmd/answer-agent/main.go &
+```
+
+### Step 3: Start Dashboard
+```bash
+# Start dashboard backend
+cd dashboard-backend
+PORT=8081 go run main.go &
+
+# Serve dashboard UI  
 cd ui
-npm install
-npm run dev  # Development server with hot reload
+python3 -m http.server 8082 &
+
+# Open dashboard
+open http://localhost:8082
 ```
 
-### Control Plane Development
+Now you have the complete stack:
+- **Control Plane**: localhost:8080 (management)
+- **Dashboard Backend**: localhost:8081 (monitoring API)
+- **Dashboard UI**: localhost:8082 (visualization)
+- **SLIM Agents**: Running on AWS ECS or locally
 
-The control plane uses the existing SLIM build system:
+## 🏗 Architecture Integration
 
+```
+┌─────────────────┐    HTTP     ┌──────────────────┐    
+│ Dashboard UI    │ ──────────▶ │ Dashboard Backend│ ──┐
+│ (Port 8082)     │             │ (Port 8081)      │   │
+└─────────────────┘             └──────────────────┘   │
+                                                       │
+┌─────────────────┐    HTTP     ┌──────────────────┐   │    HTTP
+│ slimctl CLI     │ ──────────▶ │ SLIM Control     │ ◀─┘ ──────────▶
+│                 │             │ Plane            │               │
+└─────────────────┘             │ (Port 8080/50051)│               │
+                                └──────────────────┘               │
+                                         │                         │
+                                         │ SLIM Protocol           │
+                                         ▼                         ▼
+                                ┌─────────────────────┐    ┌─────────────────────┐
+                                │ Question Agents     │    │   AWS ECS API       │
+                                │ Answer Agents       │    │ (slim-agents-cluster)│
+                                │ (Data Plane)        │    │                     │
+                                └─────────────────────┘    └─────────────────────┘
+```
+
+## 📊 What the Dashboard Shows
+
+### 🌍 **Global Infrastructure View**
+- **Real AWS ECS services** from your `slim-agents-cluster`
+- **SLIM protocol nodes** registered with the control plane
+- **Geographic distribution** across us-west-2, us-east-1 regions
+- **Service correlation** linking AWS deployments to SLIM nodes
+
+### 📈 **Live Operational Data**
+- **200+ real logs** from the actual control plane
+- **AWS service discovery** showing running question/answer agents
+- **Performance metrics** including latency and throughput
+- **Cost optimization** insights and resource utilization
+
+### 🔍 **Integration Monitoring**
+- **Control plane health** and federation status
+- **Agent connectivity** showing which agents are online
+- **Message routing** visualization and route management
+- **Real-time debugging** for protocol and infrastructure issues
+
+## 🔧 Configuration for pa-slim-agents Environment
+
+### Environment-Specific Configuration
+
+#### Development (Local)
 ```bash
-# From SLIM repository root
-docker buildx bake control-plane
+# Control plane
+export CONTROL_PLANE_PORT=8080
+export GRPC_PORT=50051
+
+# Dashboard
+export DASHBOARD_PORT=8081
+export SLIM_CONTROL_PLANE_URL="http://localhost:8080"
+export AWS_REGION="us-west-2" 
+export AWS_ECS_CLUSTER="slim-agents-cluster"
 ```
 
-## Monitoring and Logging
-
-### Health Checks
-
-- Control plane: gRPC health probe on port 50051
-- Web UI: HTTP health check on port 3000/health
-- Data plane: Existing SLIM health monitoring
-
-### CloudWatch Integration
-
-For AWS deployments:
-- Log groups: `/ecs/slim-control-plane`, `/ecs/slim-web-ui`
-- Metrics: Service CPU/memory, target group health, ALB requests
-- Auto-scaling: CPU-based scaling policies
-
-## API Reference
-
-### Control Plane APIs
-
-**Northbound API (50051)**
-- Node management and configuration
-- Status monitoring and health checks
-- Route configuration and updates
-
-**Southbound API (50052)**
-- Data plane communication
-- Message routing control
-- Node registration and discovery
-
-### Web UI Endpoints
-
-- `GET /`: Main dashboard interface
-- `GET /health`: Health check endpoint
-- `POST /api/*`: Proxied gRPC calls to control plane
-
-## Deployment Options
-
-### Local Development
+#### Production (AWS)
 ```bash
-docker-compose -f docker-compose.ui.yml up -d
+# Control plane (your existing setup)
+export CONTROL_PLANE_PORT=8080
+export GRPC_PORT=50051
+
+# Dashboard connects to your production control plane
+export DASHBOARD_PORT=8081
+export SLIM_CONTROL_PLANE_URL="http://18.246.241.201:8080"
+export SLIM_GRPC_ENDPOINT="18.246.241.201:50051"
+export AWS_REGION="us-west-2"
+export AWS_ECS_CLUSTER="slim-agents-cluster"
 ```
 
-### AWS ECS with Terraform
+## 🚀 Deployment with Existing pa-slim-agents Infrastructure
+
+### Option 1: Add Dashboard to Existing ECS Task
+Extend your existing control plane ECS task to include the dashboard:
+
+```json
+{
+  "containerDefinitions": [
+    {
+      "name": "slim-control-plane",
+      "image": "your-control-plane-image",
+      "portMappings": [
+        {"containerPort": 8080},
+        {"containerPort": 50051}
+      ]
+    },
+    {
+      "name": "slim-dashboard",
+      "image": "your-dashboard-image", 
+      "portMappings": [{"containerPort": 8081}],
+      "environment": [
+        {"name": "SLIM_CONTROL_PLANE_URL", "value": "http://localhost:8080"},
+        {"name": "AWS_ECS_CLUSTER", "value": "slim-agents-cluster"}
+      ]
+    }
+  ]
+}
+```
+
+### Option 2: Separate Dashboard Service
+Deploy dashboard as separate ECS service that connects to your existing infrastructure.
+
+### Option 3: Local Dashboard + Production Control Plane
+Run dashboard locally but connect to your production control plane and AWS resources.
+
+## 📁 Integration with pa-slim-agents
+
+This setup integrates perfectly with your existing pa-slim-agents repository:
+
+```
+pa-slim-agents/
+├── data-plane/              # Your existing SLIM agents
+│   ├── question-agent/      # Processes incoming queries
+│   ├── answer-agent/        # Provides AI responses
+│   └── aws/                 # ECS deployment configs
+├── control-plane/           # This directory (enhanced)
+│   ├── control-plane/       # Your existing control plane
+│   ├── ui/                  # 🆕 Dashboard UI
+│   ├── dashboard-backend/   # 🆕 Dashboard API
+│   └── slimctl/            # Your existing CLI
+└── infrastructure/          # Your existing AWS configs
+```
+
+## 🧪 Testing with Real Data
+
+Users with access to pa-slim-agents can test with real data:
+
+### Complete Local Stack
 ```bash
-cd terraform
-terraform init
-terraform plan -var="vpc_id=vpc-xxx" -var="subnet_ids=[\"subnet-xxx\"]"
-terraform apply
+# 1. Start control plane
+./start-control-plane.sh
+
+# 2. Start local agents (from data-plane directory)
+cd ../data-plane
+go run cmd/question-agent/main.go --control-plane localhost:50051 &
+go run cmd/answer-agent/main.go --control-plane localhost:50051 &
+
+# 3. Start dashboard
+cd ../control-plane/dashboard-backend
+PORT=8081 go run main.go &
+cd ../ui && python3 -m http.server 8082 &
+
+# 4. Generate test traffic
+curl -X POST http://localhost:46358/api/ask -d '{"question": "What is SLIM?"}'
 ```
 
-### Manual ECS Deployment
-See [ECS_DEPLOYMENT_GUIDE.md](ECS_DEPLOYMENT_GUIDE.md) for step-by-step instructions.
-
-## Security Considerations
-
-- **Network Isolation**: Services communicate through private networks
-- **Access Control**: Security groups restrict port access
-- **TLS Encryption**: gRPC communication uses TLS in production
-- **Authentication**: Integration with existing SLIM auth mechanisms
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Connection Failures**: Check service discovery configuration
-2. **Port Conflicts**: Ensure ports 3000, 50051, 50052 are available
-3. **Container Build Errors**: Verify Docker buildx and Node.js versions
-4. **gRPC Errors**: Check control plane logs and network connectivity
-
-### Debugging
-
+### Production Monitoring
 ```bash
-# Check container logs
-docker-compose -f docker-compose.ui.yml logs control-plane
-docker-compose -f docker-compose.ui.yml logs ui
-
-# Test API connectivity
-curl http://localhost:3000/health
-grpc_health_probe -addr=localhost:50051
+# Connect dashboard to your live infrastructure
+export SLIM_CONTROL_PLANE_URL="http://18.246.241.201:8080"
+export AWS_ECS_CLUSTER="slim-agents-cluster"
+cd dashboard-backend && go run main.go
 ```
 
-## Contributing
+## 📚 Documentation Structure
 
-1. Fork the repository
-2. Create a feature branch
-3. Make changes and test locally
-4. Submit a pull request with detailed description
+For a complete repository, I recommend:
 
-## License
+- **README.md** (this file) - Overview and quick start
+- **docs/COMPLETE-SETUP.md** - End-to-end deployment with pa-slim-agents
+- **docs/DASHBOARD-GUIDE.md** - How to use the dashboard features
+- **docs/INTEGRATION.md** - How dashboard integrates with SLIM agents
+- **docs/AWS-CONFIGURATION.md** - AWS-specific setup and permissions
 
-This project follows the same license as the main SLIM project.
+This makes the control-plane directory a complete operational package that enhances your existing SLIM infrastructure without disrupting it!

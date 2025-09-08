@@ -1,29 +1,7 @@
 version: '3.8'
 
 services:
-  # SLIM Control Plane - Management and orchestration
-  control-plane:
-    image: slim/control-plane:latest
-    container_name: slim-control-plane
-    ports:
-      - "50051:50051"  # Northbound API (Management/UI)
-      - "50052:50052"  # Southbound API (Node Registration)
-    environment:
-      - LOG_LEVEL=INFO
-    volumes:
-      - ./control-plane/control-plane/config/config.yaml:/config.yaml:ro
-    command: ["/control-plane", "--config", "/config.yaml"]
-    networks:
-      - slim-network
-    # healthcheck:
-    #   test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:50051/health || exit 1"]
-    #   interval: 30s
-    #   timeout: 10s
-    #   retries: 3
-    #   start_period: 10s
-    restart: unless-stopped
-
-  # SLIM Web UI - Dashboard for management
+  # SLIM Web UI - Dashboard connected to Enhanced ECS Control Plane with Global Discovery
   ui:
     build:
       context: ./ui
@@ -33,68 +11,16 @@ services:
     ports:
       - "3000:3000"    # Web UI
     environment:
-      - CONTROL_PLANE_URL=http://control-plane:50051
+      - CONTROL_PLANE_HTTP_URL=http://18.246.241.201:8080
       - NODE_ENV=production
-    depends_on:
-      - control-plane
     networks:
       - slim-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 15s
-    restart: unless-stopped
-
-  # SLIM Data Plane Node 1
-  data-plane-1:
-    image: slim:latest
-    container_name: slim-node-1
-    ports:
-      - "46357:46357"
-    environment:
-      - NODE_ID=slim/node-1
-      - CONTROLLER_ENDPOINT=http://control-plane:50052
-    volumes:
-      - ./data-plane/config/base/server-config.yaml:/config.yaml:ro
-    command: ["/slim", "--config", "/config.yaml"]
-    depends_on:
-      control-plane:
-        condition: service_healthy
-    networks:
-      - slim-network
-    healthcheck:
-      test: ["CMD-SHELL", "nc -z localhost 46357"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-    restart: unless-stopped
-
-  # SLIM Data Plane Node 2
-  data-plane-2:
-    image: slim:latest
-    container_name: slim-node-2
-    ports:
-      - "46358:46358"
-    environment:
-      - NODE_ID=slim/node-2
-      - CONTROLLER_ENDPOINT=http://control-plane:50052
-    volumes:
-      - ./data-plane/config/base/server-config.yaml:/config.yaml:ro
-    command: ["/slim", "--config", "/config.yaml"]
-    depends_on:
-      control-plane:
-        condition: service_healthy
-    networks:
-      - slim-network
-    healthcheck:
-      test: ["CMD-SHELL", "nc -z localhost 46358"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
     restart: unless-stopped
 
 networks:

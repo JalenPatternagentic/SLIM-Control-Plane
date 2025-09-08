@@ -2,6 +2,7 @@ package sbapiservice
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +18,7 @@ import (
 
 type SouthboundAPIServer interface {
 	controllerapi.ControllerServiceServer
+	GetMessageStatistics() map[string]interface{}
 }
 
 type sbAPIService struct {
@@ -26,6 +28,10 @@ type sbAPIService struct {
 	nodeCommandHandler        nodecontrol.NodeCommandHandler
 	nodeRegistrationListeners []nodecontrol.NodeRegistrationHandler
 	groupservice              *groupservice.GroupService
+	// Real message statistics tracking
+	messageCounters    map[string]int
+	activityTimestamps map[string]time.Time
+	counterMutex       sync.RWMutex
 }
 
 func NewSBAPIService(
@@ -41,6 +47,9 @@ func NewSBAPIService(
 		nodeCommandHandler:        cmdHandler,
 		nodeRegistrationListeners: nodeRegistrationListeners,
 		groupservice:              groupservice,
+		// Initialize real message tracking
+		messageCounters:    make(map[string]int),
+		activityTimestamps: make(map[string]time.Time),
 	}
 }
 
@@ -98,6 +107,13 @@ func (s *sbAPIService) OpenControlChannel(stream controllerapi.ControllerService
 	if regReq, ok := msg.Payload.(*controllerapi.ControlMessage_RegisterNodeRequest); ok {
 		registeredNodeID = regReq.RegisterNodeRequest.NodeId
 		zlog.Info().Msgf("Registering node with ID: %v", registeredNodeID)
+		
+		// Initialize real message counters for this node
+		s.counterMutex.Lock()
+		s.messageCounters[registeredNodeID] = 1 // Registration is first message
+		s.activityTimestamps[registeredNodeID] = time.Now()
+		s.counterMutex.Unlock()
+		
 		_, err = s.dbService.SaveNode(db.Node{
 			ID: registeredNodeID,
 		})
@@ -156,6 +172,13 @@ func (s *sbAPIService) handleNodeMessages(stream controllerapi.ControllerService
 
 			return err
 		}
+		
+		// Increment real message counter for every message received
+		s.counterMutex.Lock()
+		s.messageCounters[registeredNodeID]++
+		s.activityTimestamps[registeredNodeID] = time.Now()
+		s.counterMutex.Unlock()
+		
 		switch payload := msg.Payload.(type) {
 		case *controllerapi.ControlMessage_DeregisterNodeRequest:
 			// Handle deregistration logic
@@ -363,5 +386,41 @@ func (s *sbAPIService) handleNodeMessages(stream controllerapi.ControllerService
 				registeredNodeID, msg.MessageId, msg.Payload,
 			)
 		}
+	}
+}
+
+// GetMessageStatistics returns real message statistics from gRPC southbound connections
+func (s *sbAPIService) GetMessageStatistics() map[string]interface{} {
+	s.counterMutex.RLock()
+	defer s.counterMutex.RUnlock()
+	
+	nodeStats := make(map[string]interface{})
+	totalMessages := 0
+	activeNodes := 0
+	
+	for nodeID, messageCount := range s.messageCounters {
+		lastActivity := s.activityTimestamps[nodeID]
+		
+		// Consider node active if it had activity in the last 30 seconds
+		isActive := time.Since(lastActivity) < 30*time.Second
+		if isActive {
+			activeNodes++
+		}
+		
+		nodeStats[nodeID] = map[string]interface{}{
+			"node_id":       nodeID,
+			"message_count": messageCount,
+			"last_activity": lastActivity.Format(time.RFC3339),
+			"active":        isActive,
+		}
+		totalMessages += messageCount
+	}
+	
+	return map[string]interface{}{
+		"nodes":          nodeStats,
+		"total_messages": totalMessages,
+		"active_nodes":   activeNodes,
+		"last_updated":   time.Now(),
+		"source":         "southbound-grpc-real",
 	}
 }

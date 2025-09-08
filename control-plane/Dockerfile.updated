@@ -1,0 +1,37 @@
+# Multi-stage build for SLIM Control Plane with Registration Endpoints
+# Updated to use Go 1.23 to match go.mod requirements
+
+# Build stage
+FROM golang:1.23-alpine AS builder
+
+WORKDIR /app
+
+# Copy both control-plane and common directories (needed for go.mod replace directive)
+COPY . .
+
+# Build the control-plane binary specifically
+WORKDIR /app/control-plane/control-plane
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o control-plane ./cmd/
+
+# Runtime stage  
+FROM gcr.io/distroless/static:nonroot
+
+# Copy the compiled binary
+COPY --from=builder /app/control-plane/control-plane/control-plane /control-plane
+
+# Copy config file from the correct location
+COPY --from=builder /app/control-plane/control-plane/config/config.yaml /config.yaml
+
+# Expose ports for all services
+EXPOSE 50051 50052 8080
+
+# Add health check for registration endpoint
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["/control-plane", "--health-check"]
+
+# Run as non-root user
+USER nonroot:nonroot
+
+# Start the control plane with new registration endpoints
+ENTRYPOINT ["/control-plane"]
+CMD ["--config", "/config.yaml"]

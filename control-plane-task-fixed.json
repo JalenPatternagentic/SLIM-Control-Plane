@@ -1,0 +1,58 @@
+{
+  "family": "slim-control-plane",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::085016484061:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::085016484061:role/slim-control-plane-task-role",
+  "containerDefinitions": [
+    {
+      "name": "control-plane",
+      "image": "085016484061.dkr.ecr.us-west-2.amazonaws.com/slim/control-plane:latest",
+      "portMappings": [
+        {
+          "containerPort": 50051,
+          "protocol": "tcp",
+          "name": "northbound-grpc"
+        },
+        {
+          "containerPort": 50052,
+          "protocol": "tcp",
+          "name": "southbound-grpc"
+        },
+        {
+          "containerPort": 8080,
+          "protocol": "tcp",
+          "name": "http"
+        }
+      ],
+      "environment": [
+        {
+          "name": "AWS_REGION",
+          "value": "us-west-2"
+        },
+        {
+          "name": "AWS_ECS_CLUSTER_NAME", 
+          "value": "slim-agents-cluster"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/slim-control-plane",
+          "awslogs-region": "us-west-2",
+          "awslogs-stream-prefix": "ecs",
+          "awslogs-create-group": "true"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD", "/control-plane", "--health-check"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 60
+      }
+    }
+  ]
+}

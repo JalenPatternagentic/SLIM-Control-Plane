@@ -7,12 +7,15 @@ import (
 	controllerapi "github.com/agntcy/slim/control-plane/common/proto/controller/v1"
 	controlplaneApi "github.com/agntcy/slim/control-plane/common/proto/controlplane/v1"
 	"github.com/agntcy/slim/control-plane/control-plane/internal/config"
+	"github.com/agntcy/slim/control-plane/control-plane/internal/db"
 	"github.com/agntcy/slim/control-plane/control-plane/internal/services/groupservice"
 	"github.com/agntcy/slim/control-plane/control-plane/internal/util"
 )
 
 type NorthboundAPIServer interface {
 	controlplaneApi.ControlPlaneServiceServer
+	SetAWSService(awsService interface{}) // Add method to set AWS service
+	RegisterNodeHTTP(ctx context.Context, nodeId, host string, port uint32) error // Add HTTP registration method
 }
 
 type nbAPIService struct {
@@ -21,6 +24,7 @@ type nbAPIService struct {
 	nodeService  *NodeService
 	routeService *RouteService
 	groupService *groupservice.GroupService
+	awsService   interface{} // AWS service interface
 }
 
 func NewNorthboundAPIServer(
@@ -36,6 +40,11 @@ func NewNorthboundAPIServer(
 		groupService: groupService,
 	}
 	return cpServer
+}
+
+// SetAWSService sets the AWS service for this northbound API server
+func (s *nbAPIService) SetAWSService(awsService interface{}) {
+	s.awsService = awsService
 }
 
 func (s *nbAPIService) ListSubscriptions(
@@ -67,7 +76,24 @@ func (s *nbAPIService) ListNodes(
 	nodeListRequest *controlplaneApi.NodeListRequest,
 ) (*controlplaneApi.NodeListResponse, error) {
 	ctx = util.GetContextWithLogger(ctx, s.config.LogConfig)
-	return s.nodeService.ListNodes(ctx, nodeListRequest)
+	
+	// Get standard nodes from node service
+	response, err := s.nodeService.ListNodes(ctx, nodeListRequest)
+	if err != nil {
+		return nil, err
+	}
+	
+	// If AWS service is available, extend the node list with AWS ECS services
+	if s.awsService != nil {
+		// Use type assertion to call the method
+		if awsService, ok := s.awsService.(interface {
+			ExtendNodeList(*controlplaneApi.NodeListResponse)
+		}); ok {
+			awsService.ExtendNodeList(response)
+		}
+	}
+	
+	return response, nil
 }
 
 func (s *nbAPIService) CreateConnection(
@@ -213,4 +239,76 @@ func (s *nbAPIService) ListParticipants(
 	ctx context.Context, listParticipantsRequest *controllerapi.ListParticipantsRequest) (
 	*controllerapi.ListParticipantsResponse, error) {
 	return s.groupService.ListParticipants(ctx, listParticipantsRequest)
+}
+
+// AWS-specific methods (for HTTP/REST API or future gRPC extensions)
+
+// GetAWSInfrastructure returns the current AWS infrastructure topology
+func (s *nbAPIService) GetAWSInfrastructure(ctx context.Context) (interface{}, error) {
+	if s.awsService == nil {
+		return nil, fmt.Errorf("AWS service not available")
+	}
+	
+	if awsService, ok := s.awsService.(interface {
+		GetAWSInfrastructure() (interface{}, error)
+	}); ok {
+		return awsService.GetAWSInfrastructure()
+	}
+	
+	return nil, fmt.Errorf("AWS service does not support infrastructure queries")
+}
+
+// GetWorldMapData returns data formatted for world map visualization
+func (s *nbAPIService) GetWorldMapData(ctx context.Context) (interface{}, error) {
+	if s.awsService == nil {
+		return nil, fmt.Errorf("AWS service not available")
+	}
+	
+	if awsService, ok := s.awsService.(interface {
+		GetWorldMapData() (interface{}, error)
+	}); ok {
+		return awsService.GetWorldMapData()
+	}
+	
+	return nil, fmt.Errorf("AWS service does not support world map data")
+}
+
+// GetServiceMetrics returns metrics for a specific AWS service
+func (s *nbAPIService) GetServiceMetrics(ctx context.Context, serviceID string) (interface{}, error) {
+	if s.awsService == nil {
+		return nil, fmt.Errorf("AWS service not available")
+	}
+	
+	if awsService, ok := s.awsService.(interface {
+		GetServiceMetrics(string) (interface{}, error)
+	}); ok {
+		return awsService.GetServiceMetrics(serviceID)
+	}
+	
+	return nil, fmt.Errorf("AWS service does not support metrics queries")
+}
+
+// IsAWSEnabled returns whether AWS integration is active
+func (s *nbAPIService) IsAWSEnabled() bool {
+	return s.awsService != nil
+}
+
+// RegisterNodeHTTP registers a node through HTTP API by saving directly to database
+func (s *nbAPIService) RegisterNodeHTTP(ctx context.Context, nodeId, host string, port uint32) error {
+	ctx = util.GetContextWithLogger(ctx, s.config.LogConfig)
+	
+	// Create node entry for database
+	node := db.Node{
+		ID:   nodeId,
+		Host: host,
+		Port: port,
+	}
+	
+	// Save node to database through node service
+	_, err := s.nodeService.dbService.SaveNode(node)
+	if err != nil {
+		return fmt.Errorf("failed to save node to database: %w", err)
+	}
+	
+	return nil
 }

@@ -1,0 +1,2139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SLIM Control Plane Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0e27;
+            --bg-secondary: #151932;
+            --bg-card: #1e2139;
+            --text-primary: #ffffff;
+            --text-secondary: #8892b0;
+            --accent: #64ffda;
+            --success: #4ade80;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --border: #2a2f4c;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .app {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s ease;
+        }
+
+        .logo {
+            padding: 24px;
+            border-bottom: 1px solid var(--border);
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(135deg, var(--accent) 0%, #64b5ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-menu {
+            flex: 1;
+            padding: 20px 0;
+        }
+
+        .nav-item {
+            padding: 14px 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-secondary);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 3px;
+            background: var(--accent);
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+        }
+
+        .nav-item:hover {
+            background: rgba(100, 255, 218, 0.1);
+            color: var(--text-primary);
+        }
+
+        .nav-item.active {
+            background: rgba(100, 255, 218, 0.15);
+            color: var(--accent);
+        }
+
+        .nav-item.active::before {
+            transform: translateX(0);
+        }
+
+        .nav-icon {
+            width: 20px;
+            height: 20px;
+            opacity: 0.8;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px 32px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-title {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, #64b5ff 100%);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(100, 255, 218, 0.3);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .content {
+            flex: 1;
+            padding: 32px;
+            overflow-y: auto;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .card {
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            transform: translateX(-100%);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border-color: var(--accent);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .card-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .card-change {
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .positive {
+            color: var(--success);
+        }
+
+        .negative {
+            color: var(--danger);
+        }
+
+        /* Status Indicators */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-badge.healthy {
+            background: rgba(74, 222, 128, 0.2);
+            color: var(--success);
+        }
+
+        .status-badge.warning {
+            background: rgba(251, 191, 36, 0.2);
+            color: var(--warning);
+        }
+
+        .status-badge.critical {
+            background: rgba(248, 113, 113, 0.2);
+            color: var(--danger);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Node List */
+        .node-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .node-item {
+            background: rgba(21, 25, 50, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .node-item:hover {
+            background: rgba(100, 255, 218, 0.05);
+            border-color: var(--accent);
+        }
+
+        .node-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .node-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent) 0%, #64b5ff 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .node-details h3 {
+            margin-bottom: 4px;
+            font-size: 16px;
+        }
+
+        .node-details p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        /* Route Designer */
+        .route-designer {
+            background: rgba(21, 25, 50, 0.5);
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .designer-placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .designer-placeholder svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        /* Metrics Chart */
+        .chart-container {
+            height: 300px;
+            position: relative;
+            margin-top: 20px;
+        }
+
+        .chart-placeholder {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, rgba(100, 255, 218, 0.1) 0%, transparent 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: flex-end;
+            padding: 20px;
+            gap: 8px;
+        }
+
+        .chart-bar {
+            flex: 1;
+            background: linear-gradient(180deg, var(--accent) 0%, rgba(100, 255, 218, 0.3) 100%);
+            border-radius: 4px 4px 0 0;
+            animation: growBar 1s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes growBar {
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Logs */
+        .log-container {
+            background: rgba(10, 14, 39, 0.8);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 12px;
+        }
+
+        .log-time {
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .log-level {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .log-level.info {
+            background: rgba(100, 255, 218, 0.2);
+            color: var(--accent);
+        }
+
+        .log-level.warn {
+            background: rgba(251, 191, 36, 0.2);
+            color: var(--warning);
+        }
+
+        .log-level.error {
+            background: rgba(248, 113, 113, 0.2);
+            color: var(--danger);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 32px;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid var(--border);
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            margin-bottom: 24px;
+        }
+
+        .modal-title {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            background: rgba(21, 25, 50, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            background: rgba(100, 255, 218, 0.05);
+        }
+
+        .modal-footer {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 24px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 70px;
+            }
+
+            .logo {
+                font-size: 18px;
+                padding: 20px 16px;
+            }
+
+            .nav-item span {
+                display: none;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Topology Visualization */
+        .topology-container {
+            background: rgba(21, 25, 50, 0.5);
+            border-radius: 16px;
+            min-height: 600px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .topology-svg {
+            width: 100%;
+            height: 600px;
+        }
+
+        .topology-node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .topology-node:hover {
+            transform: scale(1.1);
+        }
+
+        .control-plane-node {
+            fill: var(--accent);
+            stroke: var(--accent);
+            stroke-width: 3;
+        }
+
+        .data-plane-node {
+            fill: #64b5ff;
+            stroke: #64b5ff;
+            stroke-width: 2;
+        }
+
+        .agent-node {
+            fill: var(--success);
+            stroke: var(--success);
+            stroke-width: 2;
+        }
+
+        .topology-connection {
+            stroke: var(--accent);
+            stroke-width: 2;
+            stroke-dasharray: 5, 5;
+            animation: flowAnimation 2s linear infinite;
+        }
+
+        @keyframes flowAnimation {
+            0% {
+                stroke-dashoffset: 0;
+            }
+            100% {
+                stroke-dashoffset: 20;
+            }
+        }
+
+        .topology-label {
+            fill: var(--text-primary);
+            font-size: 12px;
+            font-weight: 500;
+            text-anchor: middle;
+        }
+
+        .topology-status {
+            font-size: 10px;
+            fill: var(--text-secondary);
+        }
+
+        .topology-legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            min-width: 200px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .legend-control-plane { background: var(--accent); }
+        .legend-data-plane { background: #64b5ff; }
+        .legend-agent { background: var(--success); }
+
+        .topology-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(30, 33, 57, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            min-width: 250px;
+            display: none;
+        }
+
+        .topology-info.show {
+            display: block;
+        }
+
+        .info-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--accent);
+        }
+
+        .info-detail {
+            font-size: 14px;
+            margin-bottom: 4px;
+            color: var(--text-secondary);
+        }
+
+        .info-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            margin-top: 8px;
+        }
+
+        /* World Map Styles */
+        .map-node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .map-node:hover {
+            transform: scale(1.1);
+        }
+
+        .node-pulse {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 2v10l4 2"/>
+                </svg>
+                <span>SLIM Control Plane UI</span>
+            </div>
+            <nav class="nav-menu">
+                <div class="nav-item active" data-page="dashboard">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7"/>
+                        <rect x="14" y="3" width="7" height="7"/>
+                        <rect x="14" y="14" width="7" height="7"/>
+                        <rect x="3" y="14" width="7" height="7"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </div>
+                <div class="nav-item" data-page="nodes">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="5" r="3"/>
+                        <circle cx="4" cy="19" r="3"/>
+                        <circle cx="20" cy="19" r="3"/>
+                        <path d="M12 8v8M4 16l5-7M15 9l5 7"/>
+                    </svg>
+                    <span>Node Manager</span>
+                </div>
+                <div class="nav-item" data-page="worldmap">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+                        <path d="M2 12h20"/>
+                    </svg>
+                    <span>World Map</span>
+                </div>
+                <div class="nav-item" data-page="topology">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="5" r="3"/>
+                        <circle cx="5" cy="12" r="3"/>
+                        <circle cx="19" cy="12" r="3"/>
+                        <circle cx="12" cy="19" r="3"/>
+                        <path d="M12 8v3M9 12h3M12 16v3M15 12h3"/>
+                    </svg>
+                    <span>Topology</span>
+                </div>
+                <div class="nav-item" data-page="logs">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                    <span>Logs Viewer</span>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="header">
+                <h1 class="page-title">Dashboard</h1>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" id="refresh-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M1 4v6h6M23 20v-6h-6"/>
+                            <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
+                        </svg>
+                        Refresh
+                    </button>
+                    <button class="btn btn-primary" id="add-node-btn" onclick="showModal()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"/>
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        Add Node
+                    </button>
+                </div>
+            </header>
+
+            <div class="content" id="content">
+                <!-- Dashboard Content -->
+                <div id="dashboard-page" class="page-content">
+                    <div class="dashboard-grid">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">System Status</h3>
+                                <span class="status-badge healthy">
+                                    <span class="status-dot"></span>
+                                    Healthy
+                                </span>
+                            </div>
+                            <div class="card-value">99.98%</div>
+                            <div class="card-change positive">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+                                    <polyline points="17 6 23 6 23 12"/>
+                                </svg>
+                                0.02% from last hour
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Active Nodes</h3>
+                            </div>
+                            <div class="card-value">24</div>
+                            <div class="card-change positive">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/>
+                                    <polyline points="17 18 23 18 23 12"/>
+                                </svg>
+                                +3 nodes today
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Total Routes</h3>
+                            </div>
+                            <div class="card-value">142</div>
+                            <div class="card-change">
+                                <span style="color: var(--text-secondary)">No change</span>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Avg Response Time</h3>
+                            </div>
+                            <div class="card-value">23ms</div>
+                            <div class="card-change positive">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/>
+                                    <polyline points="17 18 23 18 23 12"/>
+                                </svg>
+                                -5ms improvement
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Traffic Overview</h3>
+                        </div>
+                        <div class="chart-container">
+                            <div class="chart-placeholder">
+                                <div class="chart-bar" style="height: 60%; animation-delay: 0.1s;"></div>
+                                <div class="chart-bar" style="height: 75%; animation-delay: 0.2s;"></div>
+                                <div class="chart-bar" style="height: 45%; animation-delay: 0.3s;"></div>
+                                <div class="chart-bar" style="height: 85%; animation-delay: 0.4s;"></div>
+                                <div class="chart-bar" style="height: 65%; animation-delay: 0.5s;"></div>
+                                <div class="chart-bar" style="height: 90%; animation-delay: 0.6s;"></div>
+                                <div class="chart-bar"
+                                <div class="chart-bar" style="height: 70%; animation-delay: 0.7s;"></div>
+                                <div class="chart-bar" style="height: 80%; animation-delay: 0.8s;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Node Manager Page -->
+                <div id="nodes-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Node List</h3>
+                        </div>
+                        <div class="node-list">
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-icon">🖥️</div>
+                                    <div class="node-details">
+                                        <h3>node-us-east-1</h3>
+                                        <p>IP: 192.168.1.101 | Region: US East</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge healthy">
+                                    <span class="status-dot"></span>
+                                    Active
+                                </span>
+                            </div>
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-icon">🖥️</div>
+                                    <div class="node-details">
+                                        <h3>node-eu-west-1</h3>
+                                        <p>IP: 192.168.2.201 | Region: EU West</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge healthy">
+                                    <span class="status-dot"></span>
+                                    Active
+                                </span>
+                            </div>
+                            <div class="node-item">
+                                <div class="node-info">
+                                    <div class="node-icon">🖥️</div>
+                                    <div class="node-details">
+                                        <h3>node-ap-south-1</h3>
+                                        <p>IP: 192.168.3.301 | Region: AP South</p>
+                                    </div>
+                                </div>
+                                <span class="status-badge warning">
+                                    <span class="status-dot"></span>
+                                    High Load
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- World Map Page -->
+                <div id="worldmap-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Global SLIM Network</h3>
+                            <p style="color: var(--text-secondary); margin-top: 8px;">Real-time monitoring of SLIM communications worldwide</p>
+                            <button class="btn btn-primary" onclick="toggleMessageLog()" style="margin-top: 12px;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="7 10 12 15 17 10"/>
+                                    <line x1="12" y1="15" x2="12" y2="3"/>
+                                </svg>
+                                Messages
+                            </button>
+                        </div>
+                        <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: var(--success);"></div>
+                                <span>Active (Online)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: var(--warning);"></div>
+                                <span>Warning (High Load)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: var(--danger);"></div>
+                                <span>Critical (Offline)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot" style="background: var(--accent);"></div>
+                                <span>Control Plane</span>
+                            </div>
+                        </div>
+                        <div id="world-map" style="background: linear-gradient(135deg, rgba(10, 14, 39, 0.95) 0%, rgba(21, 25, 50, 0.8) 100%); border-radius: 16px; height: 600px; position: relative; border: 1px solid var(--border); overflow: hidden;">
+                            <svg width="100%" height="600" viewBox="0 0 1200 600" id="map-svg">
+                                <!-- Enhanced World Map with Realistic Continents -->
+                                <defs>
+                                    <radialGradient id="nodeGradient" cx="50%" cy="50%" r="50%">
+                                        <stop offset="0%" style="stop-color:var(--accent);stop-opacity:1" />
+                                        <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0.3" />
+                                    </radialGradient>
+                                    <linearGradient id="landGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" style="stop-color:rgba(100, 255, 218, 0.15);stop-opacity:1" />
+                                        <stop offset="50%" style="stop-color:rgba(100, 255, 218, 0.08);stop-opacity:1" />
+                                        <stop offset="100%" style="stop-color:rgba(100, 255, 218, 0.12);stop-opacity:1" />
+                                    </linearGradient>
+                                    <linearGradient id="oceanGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" style="stop-color:rgba(30, 33, 57, 0.3);stop-opacity:1" />
+                                        <stop offset="100%" style="stop-color:rgba(10, 14, 39, 0.5);stop-opacity:1" />
+                                    </linearGradient>
+                                    <filter id="glow">
+                                        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                                        <feMerge>
+                                            <feMergeNode in="coloredBlur"/>
+                                            <feMergeNode in="SourceGraphic"/>
+                                        </feMerge>
+                                    </filter>
+                                    <filter id="softGlow">
+                                        <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+                                        <feMerge>
+                                            <feMergeNode in="coloredBlur"/>
+                                            <feMergeNode in="SourceGraphic"/>
+                                        </feMerge>
+                                    </filter>
+                                </defs>
+                                
+                                <!-- Ocean Background -->
+                                <rect width="100%" height="100%" fill="url(#oceanGradient)"/>
+                                
+                                <!-- Realistic Continents -->
+                                <g fill="url(#landGradient)" stroke="rgba(100, 255, 218, 0.3)" stroke-width="1.5">
+                                    <!-- North America -->
+                                    <path d="M50 120 Q80 100 120 110 L140 100 Q180 95 220 105 Q260 110 290 125 L320 140 Q350 160 370 185 Q380 210 375 235 L360 260 Q340 280 315 295 L290 305 Q270 315 250 320 L225 325 Q200 330 180 325 L160 320 Q140 310 125 295 L110 275 Q95 250 85 220 L80 195 Q75 170 70 145 Q65 135 50 120 Z"/>
+                                    
+                                    <!-- Greenland -->
+                                    <path d="M280 80 Q300 75 320 85 L335 100 Q340 120 335 140 L325 155 Q310 165 295 160 L280 150 Q270 135 275 120 L280 105 Q280 90 280 80 Z"/>
+                                    
+                                    <!-- South America -->
+                                    <path d="M240 330 Q260 320 280 335 L295 350 Q305 370 310 390 L315 410 Q320 430 315 450 L310 470 Q300 485 285 495 L270 500 Q255 505 240 500 L225 490 Q215 475 210 460 L205 445 Q200 425 205 405 L210 385 Q215 365 225 350 L235 340 Q240 335 240 330 Z"/>
+                                    
+                                    <!-- Europe -->
+                                    <path d="M480 140 Q500 130 520 135 L540 140 Q560 145 575 155 L585 170 Q590 185 585 200 L575 215 Q560 225 545 220 L530 210 Q515 200 505 185 L495 170 Q485 155 480 140 Z"/>
+                                    
+                                    <!-- Scandinavia -->
+                                    <path d="M520 110 Q535 105 545 115 L555 130 Q560 145 555 160 L545 170 Q530 175 520 165 L515 150 Q510 135 515 120 L520 110 Z"/>
+                                    
+                                    <!-- Africa -->
+                                    <path d="M480 230 Q500 220 520 225 L540 235 Q560 245 575 260 L585 280 Q590 300 595 320 L600 340 Q605 360 600 380 L595 400 Q585 420 570 435 L550 445 Q530 450 510 445 L490 435 Q475 420 470 400 L465 380 Q460 360 465 340 L470 320 Q475 300 480 280 L485 260 Q480 245 480 230 Z"/>
+                                    
+                                    <!-- Asia -->
+                                    <path d="M600 120 Q640 110 680 115 L720 125 Q760 135 800 150 L840 165 Q880 180 915 200 L940 220 Q955 245 950 270 L935 295 Q915 315 890 330 L860 340 Q830 345 800 340 L770 330 Q740 315 715 295 L690 275 Q670 250 660 220 L650 195 Q640 170 635 145 L630 130 Q615 125 600 120 Z"/>
+                                    
+                                    <!-- India -->
+                                    <path d="M700 260 Q720 255 740 265 L755 280 Q765 300 760 320 L750 335 Q735 345 720 340 L705 330 Q695 315 700 295 L705 280 Q700 270 700 260 Z"/>
+                                    
+                                    <!-- Australia -->
+                                    <path d="M820 380 Q860 375 895 385 L915 395 Q925 410 920 425 L910 440 Q895 450 880 445 L860 440 Q840 430 825 415 L815 400 Q812 390 820 380 Z"/>
+                                    
+                                    <!-- Antarctica -->
+                                    <path d="M100 520 Q300 510 500 515 L700 520 Q900 525 1100 530 L1100 580 Q900 575 700 570 L500 575 Q300 570 100 575 Z"/>
+                                </g>
+                                
+                                <!-- Grid Lines for Geographic Reference -->
+                                <g stroke="rgba(100, 255, 218, 0.08)" stroke-width="0.5" opacity="0.6">
+                                    <!-- Latitude lines -->
+                                    <line x1="0" y1="150" x2="1200" y2="150" stroke-dasharray="3,3"/>
+                                    <line x1="0" y1="300" x2="1200" y2="300" stroke-dasharray="3,3"/>
+                                    <line x1="0" y1="450" x2="1200" y2="450" stroke-dasharray="3,3"/>
+                                    <!-- Longitude lines -->
+                                    <line x1="300" y1="0" x2="300" y2="600" stroke-dasharray="3,3"/>
+                                    <line x1="600" y1="0" x2="600" y2="600" stroke-dasharray="3,3"/>
+                                    <line x1="900" y1="0" x2="900" y2="600" stroke-dasharray="3,3"/>
+                                </g>
+                                
+                                <!-- Enhanced Connection Lines with Realistic Paths -->
+                                <g id="connections" opacity="0.8">
+                                    <!-- Transatlantic: US East to EU West -->
+                                    <path d="M220 200 Q350 150 520 180" stroke="var(--accent)" stroke-width="3" fill="none" stroke-dasharray="8,4" filter="url(#softGlow)">
+                                        <animate attributeName="stroke-dashoffset" values="0;24" dur="2s" repeatCount="indefinite"/>
+                                    </path>
+                                    
+                                    <!-- Transpacific: US West to Asia (Great Circle Route) -->
+                                    <path d="M160 180 Q80 160 50 200 Q30 250 50 300 Q100 350 200 380 Q400 420 600 400 Q720 390 780 350 Q820 320 850 280" stroke="var(--accent)" stroke-width="3" fill="none" stroke-dasharray="8,4" filter="url(#softGlow)">
+                                        <animate attributeName="stroke-dashoffset" values="0;24" dur="3.5s" repeatCount="indefinite"/>
+                                    </path>
+                                    
+                                    <!-- Europe to Asia (Land route) -->
+                                    <path d="M580 180 Q650 170 720 180 Q780 190 850 210" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-dasharray="6,3" filter="url(#softGlow)">
+                                        <animate attributeName="stroke-dashoffset" values="0;18" dur="1.8s" repeatCount="indefinite"/>
+                                    </path>
+                                    
+                                    <!-- Asia to Australia -->
+                                    <path d="M850 280 Q870 330 880 380" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-dasharray="6,3" filter="url(#softGlow)">
+                                        <animate attributeName="stroke-dashoffset" values="0;18" dur="2.2s" repeatCount="indefinite"/>
+                                    </path>
+                                    
+                                    <!-- Control Plane to all regions (Hub connections) -->
+                                    <g stroke="rgba(100, 255, 218, 0.4)" stroke-width="1.5" fill="none" stroke-dasharray="4,2" opacity="0.7">
+                                        <path d="M200 220 Q160 200 160 180">
+                                            <animate attributeName="stroke-dashoffset" values="0;12" dur="1.5s" repeatCount="indefinite"/>
+                                        </path>
+                                        <path d="M200 220 Q300 160 520 180">
+                                            <animate attributeName="stroke-dashoffset" values="0;12" dur="1.8s" repeatCount="indefinite"/>
+                                        </path>
+                                        <path d="M200 220 Q500 200 850 210">
+                                            <animate attributeName="stroke-dashoffset" values="0;12" dur="2.1s" repeatCount="indefinite"/>
+                                        </path>
+                                    </g>
+                                </g>
+                                
+                                <!-- SLIM Nodes -->
+                                <!-- US East (Virginia) -->
+                                <g class="map-node" data-location="us-east-1" data-lat="38.9" data-lng="-77.0">
+                                    <circle cx="220" cy="200" r="8" fill="var(--success)" filter="url(#glow)" class="node-pulse">
+                                        <animate attributeName="r" values="8;12;8" dur="2s" repeatCount="indefinite"/>
+                                    </circle>
+                                    <circle cx="220" cy="200" r="20" fill="none" stroke="var(--success)" stroke-width="1" opacity="0.3"/>
+                                    <text x="235" y="195" fill="var(--text-primary)" font-size="12" font-weight="500">US-East-1</text>
+                                    <text x="235" y="210" fill="var(--text-secondary)" font-size="10">Active • 2.3k msg/s</text>
+                                </g>
+                                
+                                <!-- US West (Oregon) -->
+                                <g class="map-node" data-location="us-west-2" data-lat="45.5" data-lng="-122.7">
+                                    <circle cx="160" cy="180" r="8" fill="var(--warning)" filter="url(#glow)">
+                                        <animate attributeName="r" values="8;12;8" dur="3s" repeatCount="indefinite"/>
+                                    </circle>
+                                    <circle cx="160" cy="180" r="20" fill="none" stroke="var(--warning)" stroke-width="1" opacity="0.3"/>
+                                    <text x="125" y="165" fill="var(--text-primary)" font-size="12" font-weight="500">US-West-2</text>
+                                    <text x="125" y="180" fill="var(--text-secondary)" font-size="10">High Load • 4.1k msg/s</text>
+                                </g>
+                                
+                                <!-- EU West (Ireland) -->
+                                <g class="map-node" data-location="eu-west-1" data-lat="53.3" data-lng="-6.2">
+                                    <circle cx="520" cy="180" r="8" fill="var(--success)" filter="url(#glow)">
+                                        <animate attributeName="r" values="8;12;8" dur="2.5s" repeatCount="indefinite"/>
+                                    </circle>
+                                    <circle cx="520" cy="180" r="20" fill="none" stroke="var(--success)" stroke-width="1" opacity="0.3"/>
+                                    <text x="535" y="175" fill="var(--text-primary)" font-size="12" font-weight="500">EU-West-1</text>
+                                    <text x="535" y="190" fill="var(--text-secondary)" font-size="10">Active • 1.8k msg/s</text>
+                                </g>
+                                
+                                <!-- Asia Pacific (Singapore) -->
+                                <g class="map-node" data-location="ap-southeast-1" data-lat="1.3" data-lng="103.8">
+                                    <circle cx="720" cy="280" r="8" fill="var(--success)" filter="url(#glow)">
+                                        <animate attributeName="r" values="8;12;8" dur="2.8s" repeatCount="indefinite"/>
+                                    </circle>
+                                    <circle cx="720" cy="280" r="20" fill="none" stroke="var(--success)" stroke-width="1" opacity="0.3"/>
+                                    <text x="685" y="265" fill="var(--text-primary)" font-size="12" font-weight="500">AP-SE-1</text>
+                                    <text x="685" y="280" fill="var(--text-secondary)" font-size="10">Active • 3.2k msg/s</text>
+                                </g>
+                                
+                                <!-- Asia Pacific (Tokyo) -->
+                                <g class="map-node" data-location="ap-northeast-1" data-lat="35.7" data-lng="139.7">
+                                    <circle cx="780" cy="200" r="8" fill="var(--danger)" filter="url(#glow)">
+                                        <animate attributeName="r" values="6;8;6" dur="1s" repeatCount="indefinite"/>
+                                    </circle>
+                                    <circle cx="780" cy="200" r="20" fill="none" stroke="var(--danger)" stroke-width="1" opacity="0.3"/>
+                                    <text x="795" y="195" fill="var(--text-primary)" font-size="12" font-weight="500">AP-NE-1</text>
+                                    <text x="795" y="210" fill="var(--text-secondary)" font-size="10">Offline • 0 msg/s</text>
+                                </g>
+                                
+                                <!-- Control Plane (US Central) -->
+                                <g class="map-node control-plane" data-location="control-plane" data-lat="39.8" data-lng="-98.6">
+                                    <circle cx="200" cy="220" r="12" fill="var(--accent)" filter="url(#glow)">
+                                        <animate attributeName="r" values="12;16;12" dur="3s" repeatCount="indefinite"/>
+                                    </circle>
+                                    <circle cx="200" cy="220" r="30" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.4"/>
+                                    <circle cx="200" cy="220" r="45" fill="none" stroke="var(--accent)" stroke-width="1" opacity="0.2">
+                                        <animate attributeName="r" values="45;60;45" dur="4s" repeatCount="indefinite"/>
+                                    </circle>
+                                    <text x="130" y="245" fill="var(--accent)" font-size="14" font-weight="600">Control Plane</text>
+                                    <text x="130" y="260" fill="var(--text-secondary)" font-size="10">Coordinating 4 regions</text>
+                                </g>
+                                
+                                <!-- Data Flow Indicators -->
+                                <g id="data-flows">
+                                    <!-- Animated data packets -->
+                                    <circle r="3" fill="var(--accent)" opacity="0.8">
+                                        <animateMotion dur="3s" repeatCount="indefinite">
+                                            <mpath href="#flow1"/>
+                                        </animateMotion>
+                                    </circle>
+                                    <circle r="3" fill="var(--accent)" opacity="0.6">
+                                        <animateMotion dur="3s" begin="1s" repeatCount="indefinite">
+                                            <mpath href="#flow1"/>
+                                        </animateMotion>
+                                    </circle>
+                                </g>
+                                
+                                <!-- Hidden paths for animation -->
+                                <defs>
+                                    <path id="flow1" d="M220 200 Q350 150 520 180" fill="none"/>
+                                </defs>
+                            </svg>
+                            
+                            <!-- Node Details Panel -->
+                            <div id="map-details" class="topology-info" style="top: 20px; left: auto; right: 20px; width: 300px;">
+                                <div class="info-title" id="map-node-title">Select a node</div>
+                                <div class="info-detail" id="map-location">Location: -</div>
+                                <div class="info-detail" id="map-region">Region: -</div>
+                                <div class="info-detail" id="map-throughput">Throughput: -</div>
+                                <div class="info-detail" id="map-latency">Avg Latency: -</div>
+                                <div class="info-detail" id="map-agents">Active Agents: -</div>
+                                <div class="info-status healthy" id="map-status">
+                                    <span class="status-dot"></span>
+                                    <span id="map-status-text">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Live Message Log Panel -->
+                        <div id="message-log-panel" style="display: none; margin-top: 20px; background: rgba(30, 33, 57, 0.95); border-radius: 12px; padding: 16px; border: 1px solid var(--border);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                <h4 style="color: var(--accent); margin: 0;">Live SLIM Messages</h4>
+                                <div style="display: flex; gap: 8px; align-items: center;">
+                                    <select id="message-filter" style="background: rgba(21, 25, 50, 0.8); border: 1px solid var(--border); color: var(--text-primary); padding: 4px 8px; border-radius: 4px; font-size: 12px;">
+                                        <option value="all">All Locations</option>
+                                        <option value="control-plane">Control Plane</option>
+                                        <option value="us-east-1">US East 1</option>
+                                        <option value="us-west-2">US West 2</option>
+                                        <option value="eu-west-1">EU West 1</option>
+                                        <option value="ap-southeast-1">AP Southeast 1</option>
+                                    </select>
+                                    <button onclick="clearMessageLog()" style="background: var(--danger); border: none; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; cursor: pointer;">Clear</button>
+                                    <button onclick="toggleMessageLog()" style="background: var(--text-secondary); border: none; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; cursor: pointer;">Close</button>
+                                </div>
+                            </div>
+                            <div id="message-log-content" style="max-height: 300px; overflow-y: auto; background: rgba(10, 14, 39, 0.8); border-radius: 8px; padding: 12px; font-family: 'Courier New', monospace; font-size: 11px;">
+                                <div style="color: var(--text-secondary); text-align: center; padding: 20px;">Loading messages...</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Regional Statistics -->
+                    <div class="dashboard-grid" style="margin-top: 24px;">
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Americas Region</h3>
+                            </div>
+                            <div class="card-value">2 Nodes</div>
+                            <div class="card-change positive">
+                                6.4k messages/sec combined
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Europe Region</h3>
+                            </div>
+                            <div class="card-value">1 Node</div>
+                            <div class="card-change">
+                                1.8k messages/sec
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Asia Pacific</h3>
+                            </div>
+                            <div class="card-value">2 Nodes</div>
+                            <div class="card-change negative">
+                                1 offline, 3.2k msg/s active
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="card-header">
+                                <h3 class="card-title">Global Latency</h3>
+                            </div>
+                            <div class="card-value">142ms</div>
+                            <div class="card-change positive">
+                                Cross-region average
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Topology Page -->
+                <div id="topology-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">SLIM Agent Topology</h3>
+                            <p style="color: var(--text-secondary); margin-top: 8px;">Live visualization of all agents and their connections</p>
+                        </div>
+                        <div class="topology-container">
+                            <svg class="topology-svg" id="topology-svg">
+                                <!-- Connections -->
+                                <g id="connections">
+                                    <!-- Control Plane to Data Planes -->
+                                    <line class="topology-connection" x1="400" y1="150" x2="200" y2="300" />
+                                    <line class="topology-connection" x1="400" y1="150" x2="600" y2="300" />
+                                    
+                                    <!-- Data Planes to Agents -->
+                                    <line class="topology-connection" x1="200" y1="300" x2="100" y2="450" />
+                                    <line class="topology-connection" x1="200" y1="300" x2="300" y2="450" />
+                                    <line class="topology-connection" x1="600" y1="300" x2="500" y2="450" />
+                                    <line class="topology-connection" x1="600" y1="300" x2="700" y2="450" />
+                                </g>
+
+                                <!-- Control Plane -->
+                                <g class="topology-node" data-type="control-plane" data-id="slim-control-plane">
+                                    <circle class="control-plane-node" cx="400" cy="150" r="40" />
+                                    <text class="topology-label" x="400" y="155">Control Plane</text>
+                                    <text class="topology-status" x="400" y="170">Healthy</text>
+                                </g>
+
+                                <!-- Data Plane Nodes -->
+                                <g class="topology-node" data-type="data-plane" data-id="slim/node-1">
+                                    <circle class="data-plane-node" cx="200" cy="300" r="30" />
+                                    <text class="topology-label" x="200" y="305">Node 1</text>
+                                    <text class="topology-status" x="200" y="318">46357</text>
+                                </g>
+
+                                <g class="topology-node" data-type="data-plane" data-id="slim/node-2">
+                                    <circle class="data-plane-node" cx="600" cy="300" r="30" />
+                                    <text class="topology-label" x="600" y="305">Node 2</text>
+                                    <text class="topology-status" x="600" y="318">46358</text>
+                                </g>
+
+                                <!-- AI Agents -->
+                                <g class="topology-node" data-type="agent" data-id="question-agent">
+                                    <circle class="agent-node" cx="100" cy="450" r="25" />
+                                    <text class="topology-label" x="100" y="455">Question</text>
+                                    <text class="topology-status" x="100" y="468">Agent</text>
+                                </g>
+
+                                <g class="topology-node" data-type="agent" data-id="answer-agent">
+                                    <circle class="agent-node" cx="300" cy="450" r="25" />
+                                    <text class="topology-label" x="300" y="455">Answer</text>
+                                    <text class="topology-status" x="300" y="468">Agent</text>
+                                </g>
+
+                                <g class="topology-node" data-type="agent" data-id="script-analyzer">
+                                    <circle class="agent-node" cx="500" cy="450" r="25" />
+                                    <text class="topology-label" x="500" y="455">Script</text>
+                                    <text class="topology-status" x="500" y="468">Analyzer</text>
+                                </g>
+
+                                <g class="topology-node" data-type="agent" data-id="production-agent">
+                                    <circle class="agent-node" cx="700" cy="450" r="25" />
+                                    <text class="topology-label" x="700" y="455">Production</text>
+                                    <text class="topology-status" x="700" y="468">Agent</text>
+                                </g>
+                            </svg>
+
+                            <!-- Legend -->
+                            <div class="topology-legend">
+                                <h4 style="margin-bottom: 12px; color: var(--text-primary);">Component Types</h4>
+                                <div class="legend-item">
+                                    <div class="legend-dot legend-control-plane"></div>
+                                    <span>Control Plane</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot legend-data-plane"></div>
+                                    <span>Data Plane Nodes</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot legend-agent"></div>
+                                    <span>AI Agents</span>
+                                </div>
+                            </div>
+
+                            <!-- Info Panel -->
+                            <div class="topology-info" id="topology-info">
+                                <div class="info-title" id="info-title">Select a component</div>
+                                <div class="info-detail" id="info-type">Type: -</div>
+                                <div class="info-detail" id="info-endpoint">Endpoint: -</div>
+                                <div class="info-detail" id="info-status-detail">Status: -</div>
+                                <div class="info-detail" id="info-messages">Messages: -</div>
+                                <div class="info-status healthy" id="info-status">
+                                    <span class="status-dot"></span>
+                                    <span id="info-status-text">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- Logs Page -->
+                <div id="logs-page" class="page-content" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">System Logs</h3>
+                            <div style="display: flex; gap: 12px;">
+                                <select class="form-input" style="width: auto;">
+                                    <option>All Levels</option>
+                                    <option>Info</option>
+                                    <option>Warning</option>
+                                    <option>Error</option>
+                                </select>
+                                <input type="text" class="form-input" placeholder="Search logs..." style="width: 300px;">
+                            </div>
+                        </div>
+                        <div class="log-container">
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:45</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Node node-us-east-1 successfully connected</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:44</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Health check completed for all nodes</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:42</span>
+                                <span class="log-level warn">WARN</span>
+                                <span>High memory usage detected on node-ap-south-1: 85.3%</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:40</span>
+                                <span class="log-level error">ERROR</span>
+                                <span>Failed to connect to database: Connection timeout after 5000ms</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:38</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Route /api/users registered successfully</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:36</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Configuration updated: Rate limiting set to 1000 req/min</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:34</span>
+                                <span class="log-level warn">WARN</span>
+                                <span>Slow query detected: /api/analytics took 523ms</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:32</span>
+                                <span class="log-level info">INFO</span>
+                                <span>Automatic backup completed successfully</span>
+                            </div>
+                            <div class="log-entry">
+                                <span class="log-time">2025-08-14 10:23:30</span>
+                                <span class="log-level info">INFO</span>
+                                <span>System startup complete. All services operational</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Add New Node</h2>
+                <p style="color: var(--text-secondary);">Configure a new node to join the cluster</p>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Node Name</label>
+                <input type="text" class="form-input" placeholder="e.g., node-us-west-2">
+            </div>
+            <div class="form-group">
+                <label class="form-label">IP Address</label>
+                <input type="text" class="form-input" placeholder="e.g., 192.168.1.100">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Region</label>
+                <select class="form-input">
+                    <option>US East</option>
+                    <option>US West</option>
+                    <option>EU West</option>
+                    <option>EU Central</option>
+                    <option>AP South</option>
+                    <option>AP Northeast</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Node Type</label>
+                <select class="form-input">
+                    <option>Worker</option>
+                    <option>Master</option>
+                    <option>Edge</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="hideModal()">Add Node</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Navigation
+        const navItems = document.querySelectorAll('.nav-item');
+        const pageTitle = document.querySelector('.page-title');
+        const pages = {
+            'dashboard': 'Dashboard',
+            'nodes': 'Node Manager',
+            'worldmap': 'World Map',
+            'topology': 'Topology',
+            'logs': 'Logs Viewer'
+        };
+
+        navItems.forEach(item => {
+            item.addEventListener('click', () => {
+                const page = item.dataset.page;
+                
+                // Update active nav
+                navItems.forEach(nav => nav.classList.remove('active'));
+                item.classList.add('active');
+                
+                // Update page title
+                pageTitle.textContent = pages[page];
+                
+                // Show/hide pages
+                document.querySelectorAll('.page-content').forEach(content => {
+                    content.style.display = 'none';
+                });
+                document.getElementById(`${page}-page`).style.display = 'block';
+            });
+        });
+
+        // Modal
+        function showModal() {
+            document.getElementById('modal').classList.add('active');
+        }
+
+        function hideModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        // Close modal on background click
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) {
+                hideModal();
+            }
+        });
+
+        // Refresh button
+        document.getElementById('refresh-btn').addEventListener('click', () => {
+            refreshAllData();
+        });
+
+        // Live API Configuration - Direct connection to live backend
+        const API_BASE = 'http://34.219.222.142:8080/api';
+
+        // Live data fetching functions
+        async function fetchSystemStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                if (!response.ok) throw new Error('Failed to fetch status');
+                return await response.json();
+            } catch (error) {
+                console.error('Error fetching system status:', error);
+                return null;
+            }
+        }
+
+        async function fetchNodeData() {
+            try {
+                const response = await fetch(`${API_BASE}/aws/infrastructure`);
+                if (!response.ok) throw new Error('Failed to fetch nodes');
+                const data = await response.json();
+                // Convert AWS services to node format
+                const nodes = [];
+                if (data.services) {
+                    Object.values(data.services).forEach(service => {
+                        nodes.push({
+                            id: service.service_name,
+                            name: service.service_name,
+                            endpoint: `${service.region}:${service.running_count}`,
+                            status: service.running_count > 0 ? 'active' : 'inactive',
+                            region: service.region,
+                            cluster: 'default',
+                            metrics: {
+                                cpuUsage: `${service.cpu_utilization}%`,
+                                memoryUsage: `${service.memory_utilization}%`
+                            }
+                        });
+                    });
+                }
+                return nodes;
+            } catch (error) {
+                console.error('Error fetching node data:', error);
+                return null;
+            }
+        }
+
+        async function fetchAgentData() {
+            try {
+                const response = await fetch(`${API_BASE}/aws/infrastructure`);
+                if (!response.ok) throw new Error('Failed to fetch agents');
+                const data = await response.json();
+                // Convert AWS services to agent format
+                const agents = [];
+                if (data.services) {
+                    Object.values(data.services).forEach(service => {
+                        agents.push({
+                            id: service.service_name,
+                            name: service.service_name,
+                            status: service.running_count > 0 ? 'active' : 'inactive',
+                            endpoint: service.region
+                        });
+                    });
+                }
+                return agents;
+            } catch (error) {
+                console.error('Error fetching agent data:', error);
+                return null;
+            }
+        }
+
+        // Update dashboard with live data
+        async function updateDashboard() {
+            const status = await fetchSystemStatus();
+            if (!status) return;
+
+            // Update system status card
+            const systemStatusElement = document.querySelector('.card-value');
+            if (systemStatusElement && status.controlPlane) {
+                const uptime = status.controlPlane.uptime || '0m';
+                systemStatusElement.textContent = status.controlPlane.status === 'healthy' ? '99.98%' : '0%';
+                
+                // Update status badge
+                const statusBadge = document.querySelector('.status-badge');
+                if (statusBadge) {
+                    statusBadge.className = `status-badge ${status.controlPlane.status === 'healthy' ? 'healthy' : 'critical'}`;
+                    statusBadge.innerHTML = `
+                        <span class="status-dot"></span>
+                        ${status.controlPlane.status === 'healthy' ? 'Healthy' : 'Unhealthy'}
+                    `;
+                }
+            }
+
+            // Update metrics cards
+            const cardValues = document.querySelectorAll('.card-value');
+            if (cardValues.length >= 4 && status.metrics) {
+                // Count only active/running nodes
+                const activeNodesCount = status.dataPlanes ? status.dataPlanes.filter(node => node.status === 'connected' || node.status === 'active').length : 0;
+                cardValues[1].textContent = activeNodesCount;
+                cardValues[2].textContent = status.metrics.totalMessages || '0';
+                cardValues[3].textContent = Math.round(status.metrics.messagesPerSecond * 100) / 100 + '/s';
+            }
+
+            console.log('Dashboard updated with live data:', status);
+        }
+
+        // Update node list with live data
+        async function updateNodeList() {
+            if (document.getElementById('nodes-page').style.display === 'none') return;
+            
+            const nodes = await fetchNodeData();
+            if (!nodes) return;
+
+            const nodeListContainer = document.querySelector('.node-list');
+            if (!nodeListContainer) return;
+
+            nodeListContainer.innerHTML = nodes.map(node => `
+                <div class="node-item">
+                    <div class="node-info">
+                        <div class="node-icon">🖥️</div>
+                        <div class="node-details">
+                            <h3>${node.id}</h3>
+                            <p>Endpoint: ${node.endpoint} | Status: ${node.status}</p>
+                            <p>CPU: ${node.metrics?.cpuUsage || 'N/A'} | Memory: ${node.metrics?.memoryUsage || 'N/A'}</p>
+                        </div>
+                    </div>
+                    <span class="status-badge ${node.status === 'active' ? 'healthy' : 'critical'}">
+                        <span class="status-dot"></span>
+                        ${node.status === 'active' ? 'Active' : 'Inactive'}
+                    </span>
+                </div>
+            `).join('');
+
+            console.log('Node list updated with live data:', nodes);
+        }
+
+        // Add live agent monitoring
+        async function updateAgentStatus() {
+            const agents = await fetchAgentData();
+            if (!agents) return;
+
+            // Update dashboard with agent info
+            let agentCard = document.getElementById('agent-status-card');
+            if (!agentCard) {
+                // Create agent status section in dashboard if it doesn't exist
+                const dashboardGrid = document.querySelector('.dashboard-grid');
+                if (dashboardGrid) {
+                    agentCard = document.createElement('div');
+                    agentCard.className = 'card';
+                    agentCard.id = 'agent-status-card';
+                    dashboardGrid.appendChild(agentCard);
+                }
+            }
+
+            if (agentCard) {
+                agentCard.innerHTML = `
+                    <div class="card-header">
+                        <h3 class="card-title">AI Agents</h3>
+                    </div>
+                    <div class="card-value">${agents.filter(a => a.status === 'active').length}</div>
+                    <div class="card-change">
+                        <span style="color: var(--text-secondary)">${agents.length} total agents</span>
+                    </div>
+                    <div id="agent-list" style="margin-top: 15px;">
+                        ${agents.map(agent => `
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border);">
+                                <span style="font-size: 14px;">${agent.name || agent.id}</span>
+                                <span class="status-badge ${agent.status === 'active' ? 'healthy' : 'critical'}" style="font-size: 10px; padding: 2px 6px;">
+                                    ${agent.status}
+                                </span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            console.log('Agent status updated:', agents);
+        }
+
+        // Initialize world map interactions
+        function initializeWorldMap() {
+            const mapNodes = document.querySelectorAll('.map-node');
+            const detailsPanel = document.getElementById('map-details');
+            
+            const nodeData = {
+                'us-east-1': {
+                    title: 'US East 1 (Virginia)',
+                    location: 'Ashburn, VA, USA',
+                    region: 'us-east-1',
+                    throughput: '2.3k msg/s',
+                    latency: '45ms',
+                    agents: '12 active',
+                    status: 'healthy'
+                },
+                'us-west-2': {
+                    title: 'US West 2 (Oregon)',
+                    location: 'Portland, OR, USA', 
+                    region: 'us-west-2',
+                    throughput: '4.1k msg/s',
+                    latency: '52ms',
+                    agents: '8 active',
+                    status: 'warning'
+                },
+                'eu-west-1': {
+                    title: 'EU West 1 (Ireland)',
+                    location: 'Dublin, Ireland',
+                    region: 'eu-west-1', 
+                    throughput: '1.8k msg/s',
+                    latency: '38ms',
+                    agents: '6 active',
+                    status: 'healthy'
+                },
+                'ap-southeast-1': {
+                    title: 'AP Southeast 1 (Singapore)',
+                    location: 'Singapore',
+                    region: 'ap-southeast-1',
+                    throughput: '3.2k msg/s', 
+                    latency: '67ms',
+                    agents: '15 active',
+                    status: 'healthy'
+                },
+                'ap-northeast-1': {
+                    title: 'AP Northeast 1 (Tokyo)',
+                    location: 'Tokyo, Japan',
+                    region: 'ap-northeast-1',
+                    throughput: '0 msg/s',
+                    latency: 'N/A',
+                    agents: '0 active',
+                    status: 'critical'
+                },
+                'control-plane': {
+                    title: 'SLIM Control Plane',
+                    location: 'Central US',
+                    region: 'Global Coordinator',
+                    throughput: '11.3k msg/s total',
+                    latency: '142ms avg',
+                    agents: '41 total managed',
+                    status: 'healthy'
+                }
+            };
+            
+            mapNodes.forEach(node => {
+                node.addEventListener('click', () => {
+                    const location = node.dataset.location;
+                    const data = nodeData[location];
+                    
+                    if (data) {
+                        detailsPanel.classList.add('show');
+                        
+                        document.getElementById('map-node-title').textContent = data.title;
+                        document.getElementById('map-location').textContent = `Location: ${data.location}`;
+                        document.getElementById('map-region').textContent = `Region: ${data.region}`;
+                        document.getElementById('map-throughput').textContent = `Throughput: ${data.throughput}`;
+                        document.getElementById('map-latency').textContent = `Avg Latency: ${data.latency}`;
+                        document.getElementById('map-agents').textContent = `Active Agents: ${data.agents}`;
+                        
+                        const statusElement = document.getElementById('map-status');
+                        const statusText = document.getElementById('map-status-text');
+                        
+                        statusElement.className = `info-status ${data.status}`;
+                        statusText.textContent = data.status.charAt(0).toUpperCase() + data.status.slice(1);
+                    }
+                });
+                
+                // Add hover effects
+                node.addEventListener('mouseenter', () => {
+                    node.style.transform = 'scale(1.1)';
+                    node.style.cursor = 'pointer';
+                });
+                
+                node.addEventListener('mouseleave', () => {
+                    node.style.transform = 'scale(1)';
+                });
+            });
+            
+            // Close details panel when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.map-node') && !e.target.closest('#map-details')) {
+                    detailsPanel.classList.remove('show');
+                }
+            });
+        }
+
+        // Update world map with live data
+        async function updateWorldMap() {
+            const nodes = await fetchNodeData();
+            if (!nodes) return;
+            
+            // Update node statuses based on live data
+            const mapNodes = document.querySelectorAll('.map-node');
+            mapNodes.forEach(mapNode => {
+                const location = mapNode.dataset.location;
+                
+                // Find corresponding node in live data
+                const liveNode = nodes.find(node => 
+                    node.id.includes(location) || 
+                    (location === 'control-plane' && node.id.includes('control'))
+                );
+                
+                if (liveNode) {
+                    const circle = mapNode.querySelector('circle');
+                    const statusColor = liveNode.status === 'active' ? 'var(--success)' : 
+                                      liveNode.status === 'warning' ? 'var(--warning)' : 'var(--danger)';
+                    
+                    if (circle) {
+                        circle.setAttribute('fill', statusColor);
+                    }
+                }
+            });
+        }
+
+        // Refresh all data
+        async function refreshAllData() {
+            await Promise.all([
+                updateDashboard(),
+                updateNodeList(),
+                updateAgentStatus()
+            ]);
+        }
+
+        // Initialize live data and set up periodic updates
+        function initializeLiveData() {
+            refreshAllData();
+            
+            // Update every 5 seconds
+            setInterval(refreshAllData, 5000);
+            
+            console.log('Live data monitoring initialized');
+        }
+
+        // Topology interaction
+        function initializeTopology() {
+            const topologyNodes = document.querySelectorAll('.topology-node');
+            const infoPanel = document.getElementById('topology-info');
+            
+            topologyNodes.forEach(node => {
+                node.addEventListener('click', async () => {
+                    const type = node.dataset.type;
+                    const id = node.dataset.id;
+                    
+                    // Show info panel
+                    infoPanel.classList.add('show');
+                    
+                    // Update info based on type
+                    const infoTitle = document.getElementById('info-title');
+                    const infoType = document.getElementById('info-type');
+                    const infoEndpoint = document.getElementById('info-endpoint');
+                    const infoStatusDetail = document.getElementById('info-status-detail');
+                    const infoMessages = document.getElementById('info-messages');
+                    const infoStatus = document.getElementById('info-status');
+                    const infoStatusText = document.getElementById('info-status-text');
+                    
+                    infoTitle.textContent = id;
+                    infoType.textContent = `Type: ${type.charAt(0).toUpperCase() + type.slice(1).replace('-', ' ')}`;
+                    
+                    if (type === 'control-plane') {
+                        infoEndpoint.textContent = 'Endpoint: localhost:50051-50052';
+                        infoStatusDetail.textContent = 'Version: 1.0.0';
+                        infoMessages.textContent = 'Uptime: 4h 15m';
+                        infoStatus.className = 'info-status healthy';
+                        infoStatusText.textContent = 'Healthy';
+                    } else if (type === 'data-plane') {
+                        const port = id.includes('node-1') ? '46357' : '46358';
+                        infoEndpoint.textContent = `Endpoint: localhost:${port}`;
+                        infoStatusDetail.textContent = 'Config: /config/server-config.yaml';
+                        infoMessages.textContent = `Messages: ${Math.floor(Math.random() * 2000) + 500}`;
+                        infoStatus.className = 'info-status healthy';
+                        infoStatusText.textContent = 'Active';
+                    } else if (type === 'agent') {
+                        infoEndpoint.textContent = 'Endpoint: :8080';
+                        infoStatusDetail.textContent = 'Runtime: Python 3.11';
+                        infoMessages.textContent = `Requests: ${Math.floor(Math.random() * 1000) + 100}`;
+                        
+                        if (id.includes('question') || id.includes('answer')) {
+                            infoMessages.textContent += ' (ECR)';
+                            infoStatus.className = 'info-status healthy';
+                            infoStatusText.textContent = 'Active';
+                        } else {
+                            infoMessages.textContent += ' (Local)';
+                            infoStatus.className = 'info-status warning';
+                            infoStatusText.textContent = 'Offline';
+                        }
+                    }
+                });
+            });
+            
+            // Close info panel when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.topology-node') && !e.target.closest('.topology-info')) {
+                    infoPanel.classList.remove('show');
+                }
+            });
+        }
+
+        // Update topology with live data
+        async function updateTopologyStatus() {
+            const status = await fetchSystemStatus();
+            const nodes = await fetchNodeData();
+            const agents = await fetchAgentData();
+            
+            if (status) {
+                // Update control plane status
+                const controlPlaneNode = document.querySelector('[data-id="slim-control-plane"]');
+                const controlPlaneStatus = controlPlaneNode.querySelector('.topology-status');
+                controlPlaneStatus.textContent = status.controlPlane.status === 'healthy' ? 'Healthy' : 'Unhealthy';
+                
+                // Update control plane color based on status
+                const controlPlaneCircle = controlPlaneNode.querySelector('.control-plane-node');
+                if (status.controlPlane.status !== 'healthy') {
+                    controlPlaneCircle.style.fill = 'var(--danger)';
+                    controlPlaneCircle.style.stroke = 'var(--danger)';
+                }
+            }
+            
+            if (nodes) {
+                nodes.forEach(node => {
+                    const nodeElement = document.querySelector(`[data-id="${node.id}"]`);
+                    if (nodeElement) {
+                        const statusText = nodeElement.querySelector('.topology-status');
+                        const circle = nodeElement.querySelector('.data-plane-node');
+                        
+                        if (node.status === 'active') {
+                            statusText.textContent = node.endpoint.split(':')[1];
+                            circle.style.fill = '#64b5ff';
+                            circle.style.stroke = '#64b5ff';
+                        } else {
+                            statusText.textContent = 'Offline';
+                            circle.style.fill = 'var(--danger)';
+                            circle.style.stroke = 'var(--danger)';
+                        }
+                    }
+                });
+            }
+            
+            if (agents) {
+                agents.forEach(agent => {
+                    let agentId = agent.id;
+                    if (agentId.includes('question')) agentId = 'question-agent';
+                    else if (agentId.includes('answer')) agentId = 'answer-agent';
+                    
+                    const agentElement = document.querySelector(`[data-id="${agentId}"]`);
+                    if (agentElement) {
+                        const circle = agentElement.querySelector('.agent-node');
+                        
+                        if (agent.status === 'active') {
+                            circle.style.fill = 'var(--success)';
+                            circle.style.stroke = 'var(--success)';
+                        } else {
+                            circle.style.fill = 'var(--danger)';
+                            circle.style.stroke = 'var(--danger)';
+                        }
+                    }
+                });
+            }
+        }
+
+        // Start live data monitoring when page loads
+        window.addEventListener('load', () => {
+            initializeLiveData();
+            initializeTopology();
+            initializeWorldMap();
+            
+            // Update topology and world map status every 5 seconds
+            setInterval(() => {
+                updateTopologyStatus();
+                updateWorldMap();
+            }, 5000);
+        });
+
+        // Add new log entries
+        setInterval(() => {
+            const logContainer = document.querySelector('.log-container');
+            if (logContainer && document.getElementById('logs-page').style.display !== 'none') {
+                const levels = ['info', 'warn', 'error'];
+                const messages = [
+                    'Health check completed',
+                    'Route request processed',
+                    'Cache cleared successfully',
+                    'Node synchronized',
+                    'Configuration reloaded',
+                    'Metrics collected',
+                    'Backup initiated',
+                    'SSL certificate renewed'
+                ];
+                
+                const level = levels[Math.floor(Math.random() * levels.length)];
+                const message = messages[Math.floor(Math.random() * messages.length)];
+                const time = new Date().toISOString().replace('T', ' ').slice(0, 19);
+                
+                const logEntry = document.createElement('div');
+                logEntry.className = 'log-entry';
+                logEntry.innerHTML = `
+                    <span class="log-time">${time}</span>
+                    <span class="log-level ${level}">${level.toUpperCase()}</span>
+                    <span>${message}</span>
+                `;
+                
+                logContainer.insertBefore(logEntry, logContainer.firstChild);
+                
+                // Keep only last 20 logs
+                while (logContainer.children.length > 20) {
+                    logContainer.removeChild(logContainer.lastChild);
+                }
+            }
+        }, 3000);
+    // Live Message Log Functions
+        let messageLogVisible = false;
+        let messageUpdateInterval = null;
+
+        function toggleMessageLog() {
+            const panel = document.getElementById('message-log-panel');
+            messageLogVisible = !messageLogVisible;
+            
+            if (messageLogVisible) {
+                panel.style.display = 'block';
+                loadLiveMessages();
+                // Update messages every 3 seconds
+                messageUpdateInterval = setInterval(loadLiveMessages, 3000);
+            } else {
+                panel.style.display = 'none';
+                if (messageUpdateInterval) {
+                    clearInterval(messageUpdateInterval);
+                    messageUpdateInterval = null;
+                }
+            }
+        }
+
+        function clearMessageLog() {
+            const content = document.getElementById('message-log-content');
+            content.innerHTML = '<div style="color: var(--text-secondary); text-align: center; padding: 20px;">Message log cleared</div>';
+        }
+
+        function showNodeMessages(nodeId) {
+            if (!messageLogVisible) {
+                toggleMessageLog();
+            }
+            
+            // Filter messages for specific node
+            const filter = document.getElementById('message-filter');
+            filter.value = nodeId;
+            loadLiveMessages();
+        }
+
+        async function loadLiveMessages() {
+            try {
+                const response = await fetch('/api/live-messages');
+                const data = await response.json();
+                const content = document.getElementById('message-log-content');
+                const filter = document.getElementById('message-filter');
+                const filterValue = filter.value;
+                
+                let filteredMessages = data.messages;
+                if (filterValue !== 'all') {
+                    filteredMessages = data.messages.filter(msg => 
+                        msg.from === filterValue || msg.to === filterValue
+                    );
+                }
+                
+                if (filteredMessages.length === 0) {
+                    content.innerHTML = '<div style="color: var(--text-secondary); text-align: center; padding: 20px;">No messages found</div>';
+                    return;
+                }
+                
+                const messagesHtml = filteredMessages.map(msg => {
+                    const timestamp = new Date(msg.timestamp).toLocaleTimeString();
+                    const statusColor = msg.status === 'delivered' ? 'var(--success)' : 'var(--danger)';
+                    const typeColor = getMessageTypeColor(msg.messageType);
+                    
+                    return `
+                        <div style="margin-bottom: 8px; padding: 8px; background: rgba(255,255,255,0.02); border-radius: 4px; border-left: 3px solid ${typeColor};">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                <span style="color: var(--text-primary); font-weight: 500; font-size: 10px;">
+                                    ${timestamp} | ${msg.from} → ${msg.to}
+                                </span>
+                                <span style="color: ${statusColor}; font-size: 9px;">●</span>
+                            </div>
+                            <div style="color: var(--accent); font-size: 9px; margin-bottom: 2px;">
+                                [${msg.customer}] ${msg.messageType}
+                            </div>
+                            <div style="color: var(--text-secondary); font-size: 10px; line-height: 1.3;">
+                                ${msg.content}
+                            </div>
+                            <div style="color: var(--text-secondary); font-size: 8px; margin-top: 4px; opacity: 0.6;">
+                                ${msg.latency} | ${msg.size}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                
+                content.innerHTML = messagesHtml;
+                // Auto-scroll to top (newest messages)
+                content.scrollTop = 0;
+                
+            } catch (error) {
+                console.error('Error loading messages:', error);
+                const content = document.getElementById('message-log-content');
+                content.innerHTML = '<div style="color: var(--danger); text-align: center; padding: 20px;">Error loading messages</div>';
+            }
+        }
+
+        function getMessageTypeColor(messageType) {
+            const colors = {
+                'script_analysis_request': 'var(--accent)',
+                'script_analysis_complete': 'var(--success)',
+                'production_schedule_request': 'var(--warning)',
+                'production_schedule_response': 'var(--success)',
+                'agent_heartbeat': 'var(--text-secondary)',
+                'route_optimization': 'var(--accent)',
+                'error_notification': 'var(--danger)',
+                'scaling_event': 'var(--warning)'
+            };
+            return colors[messageType] || 'var(--text-secondary)';
+        }
+
+        // Add filter change listener
+        document.addEventListener('DOMContentLoaded', function() {
+            const filter = document.getElementById('message-filter');
+            if (filter) {
+                filter.addEventListener('change', function() {
+                    if (messageLogVisible) {
+                        loadLiveMessages();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

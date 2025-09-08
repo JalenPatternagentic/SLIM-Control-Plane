@@ -14,6 +14,14 @@ import (
 type ControlPlaneConfig struct {
 	Northbound APIConfig `yaml:"northbound"`
 	Southbound APIConfig `yaml:"southbound"`
+	AWS        *AWSConfig `yaml:"aws,omitempty"`
+}
+
+// AWSConfig defines AWS integration settings
+type AWSConfig struct {
+	Enabled bool     `yaml:"enabled"`
+	Regions []string `yaml:"regions"`
+	Profile string   `yaml:"profile,omitempty"`
 }
 
 type LogConfig struct {
@@ -51,19 +59,24 @@ func (a APIConfig) Validate() error {
 
 func DefaultConfig() *ControlPlaneConfig {
 	return &ControlPlaneConfig{
-		APIConfig{
+		Northbound: APIConfig{
 			HTTPHost: "localhost",
 			HTTPPort: "50051",
 			LogConfig: LogConfig{
 				Level: "debug", // Default log level
 			},
 		},
-		APIConfig{
+		Southbound: APIConfig{
 			HTTPHost: "localhost",
 			HTTPPort: "50052",
 			LogConfig: LogConfig{
 				Level: "debug", // Default log level
 			},
+		},
+		AWS: &AWSConfig{
+			Enabled: true,
+			Regions: []string{"us-east-1", "us-west-2"}, // Virginia and Oregon
+			Profile: "", // Use default AWS profile
 		},
 	}
 }
@@ -96,6 +109,18 @@ func (c ControlPlaneConfig) OverrideFromEnv() *ControlPlaneConfig {
 	c.Southbound.HTTPPort = getEnvStr("SB_API_HTTP_PORT", c.Southbound.HTTPPort)
 	c.Southbound.HTTPHost = getEnvStr("SB_API_HTTP_HOST", c.Southbound.HTTPHost)
 	c.Southbound.LogConfig.Level = getEnvStr("SB_API_LOG_LEVEL", c.Southbound.LogConfig.Level)
+	
+	// AWS configuration from environment
+	if c.AWS != nil {
+		c.AWS.Profile = getEnvStr("AWS_PROFILE", c.AWS.Profile)
+		if getEnvStr("AWS_REGIONS", "") != "" {
+			c.AWS.Regions = strings.Split(getEnvStr("AWS_REGIONS", ""), ",")
+		}
+		if getEnvStr("AWS_ENABLED", "") == "false" {
+			c.AWS.Enabled = false
+		}
+	}
+	
 	return &c
 }
 

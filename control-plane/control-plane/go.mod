@@ -4,6 +4,7 @@ go 1.23.6
 
 require (
 	github.com/agntcy/slim/control-plane/common v0.0.0-00010101000000-000000000000
+	github.com/aws/aws-sdk-go v1.55.8
 	github.com/google/uuid v1.6.0
 	github.com/rs/zerolog v1.34.0
 	google.golang.org/grpc v1.73.0
@@ -12,6 +13,7 @@ require (
 )
 
 require (
+	github.com/jmespath/go-jmespath v0.4.0 // indirect
 	github.com/mattn/go-colorable v0.1.13 // indirect
 	github.com/mattn/go-isatty v0.0.19 // indirect
 	go.uber.org/multierr v1.10.0 // indirect

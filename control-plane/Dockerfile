@@ -26,5 +26,6 @@ WORKDIR /
 
 COPY --from=builder /ctx/.dist/bin/control-plane .
 COPY --from=builder /ctx/.dist/bin/slimctl .
+COPY --from=builder /ctx/control-plane/control-plane/config/config.yaml .
 
-ENTRYPOINT ["/control-plane"]
+ENTRYPOINT ["/control-plane", "--config", "config.yaml"]
