@@ -3,6 +3,7 @@ package nbapiservice
 import (
 	"context"
 	"fmt"
+	"time"
 
 	controllerapi "github.com/agntcy/slim/control-plane/common/proto/controller/v1"
 	controlplaneApi "github.com/agntcy/slim/control-plane/common/proto/controlplane/v1"
@@ -16,6 +17,7 @@ type NorthboundAPIServer interface {
 	controlplaneApi.ControlPlaneServiceServer
 	SetAWSService(awsService interface{}) // Add method to set AWS service
 	RegisterNodeHTTP(ctx context.Context, nodeId, host string, port uint32) error // Add HTTP registration method
+	RegisterNodeHTTPEnhanced(ctx context.Context, nodeId, ciscoId, ipAddress string, endpoints []string, agentType, region, host string, port uint32) error // Enhanced registration
 }
 
 type nbAPIService struct {
@@ -308,6 +310,33 @@ func (s *nbAPIService) RegisterNodeHTTP(ctx context.Context, nodeId, host string
 	_, err := s.nodeService.dbService.SaveNode(node)
 	if err != nil {
 		return fmt.Errorf("failed to save node to database: %w", err)
+	}
+	
+	return nil
+}
+
+// RegisterNodeHTTPEnhanced registers an enhanced node with Cisco ID, IP, endpoints through HTTP API
+func (s *nbAPIService) RegisterNodeHTTPEnhanced(ctx context.Context, nodeId, ciscoId, ipAddress string, endpoints []string, agentType, region, host string, port uint32) error {
+	ctx = util.GetContextWithLogger(ctx, s.config.LogConfig)
+	
+	// Create enhanced node entry for database
+	node := db.Node{
+		ID:           nodeId,
+		Host:         host,
+		Port:         port,
+		CiscoID:      ciscoId,
+		IPAddress:    ipAddress,
+		Endpoints:    endpoints,
+		AgentType:    agentType,
+		Region:       region,
+		Status:       "CONNECTED",
+		RegisteredAt: time.Now().Unix(),
+	}
+	
+	// Save enhanced node to database through node service
+	_, err := s.nodeService.dbService.SaveNode(node)
+	if err != nil {
+		return fmt.Errorf("failed to save enhanced node to database: %w", err)
 	}
 	
 	return nil

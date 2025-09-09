@@ -1,7 +1,7 @@
 // SLIM Control Plane Dashboard
 class SlimControlPlane {
     constructor() {
-        this.apiBaseUrl = window.location.protocol === 'https:' ? 'https://localhost:50051' : 'http://localhost:50051';
+        this.apiBaseUrl = window.location.protocol === 'https:' ? 'https://localhost:8080' : 'http://localhost:8080';
         this.connected = false;
         this.retryCount = 0;
         this.maxRetries = 5;
@@ -69,7 +69,7 @@ class SlimControlPlane {
             this.updateConnectionStatus('connecting', 'Connecting...');
             
             // Try to connect to the control plane
-            const response = await this.makeApiCall('/health', 'GET');
+            const response = await this.makeApiCall('/api/health', 'GET');
             
             if (response.ok) {
                 this.connected = true;
@@ -149,19 +149,16 @@ class SlimControlPlane {
         try {
             if (this.connected) {
                 // Try to load real data from control plane
-                const [systemInfo, nodes, routes] = await Promise.all([
-                    this.makeApiCall('/api/system/info'),
-                    this.makeApiCall('/api/nodes'),
-                    this.makeApiCall('/api/routes')
-                ]);
+                const nodes = await this.makeApiCall('/api/nodes');
 
-                if (systemInfo.ok && nodes.ok && routes.ok) {
+                if (nodes.ok) {
                     this.updateDashboard({
                         systemStatus: 'Healthy',
-                        uptime: systemInfo.data.uptime || '99.98%',
-                        activeNodes: nodes.data.length || 0,
-                        totalRoutes: routes.data.length || 0,
-                        apiStatus: 'Online'
+                        uptime: '99.98%',
+                        activeNodes: nodes.data.total || 0,
+                        totalRoutes: 0,
+                        apiStatus: 'Online',
+                        architecture: nodes.data.architecture || 'slim_standard'
                     });
                     return;
                 }
@@ -258,24 +255,34 @@ class SlimControlPlane {
         }
     }
 
-    displayNodes(nodes) {
+    displayNodes(data) {
+        const nodes = data.nodes || [];
         const nodesHtml = nodes.map(node => `
             <div class="node-item">
                 <div class="node-info">
                     <div class="node-icon">🖥️</div>
                     <div class="node-details">
                         <h3>${node.id || node.name}</h3>
-                        <p>IP: ${node.address || 'Unknown'} | Status: ${node.status || 'Unknown'}</p>
+                        <p>Host: ${node.host || 'Unknown'} | Port: ${node.port || 'Unknown'} | Type: ${node.type || 'Unknown'}</p>
+                        <p>Source: ${node.source || 'Unknown'} | Container: ${node.container || 'N/A'}</p>
                     </div>
                 </div>
-                <span class="status-badge ${node.status === 'active' ? 'healthy' : 'warning'}">
+                <span class="status-badge ${node.status === 'CONNECTED' ? 'healthy' : 'warning'}">
                     <span class="status-dot"></span>
                     ${node.status || 'Unknown'}
                 </span>
             </div>
         `).join('');
 
-        document.getElementById('nodesList').innerHTML = `<div class="node-list">${nodesHtml}</div>`;
+        const summaryHtml = `
+            <div class="architecture-info">
+                <h3>SLIM Architecture: ${data.architecture || 'Unknown'}</h3>
+                <p>Data Plane Nodes: ${data.data_plane_nodes || 0} | Registered Nodes: ${data.registered_nodes || 0}</p>
+                <p>AWS Enabled: ${data.aws_enabled ? 'Yes' : 'No'} | Data Plane Controller: ${data.data_plane_controller || 'N/A'}</p>
+            </div>
+        `;
+
+        document.getElementById('nodesList').innerHTML = summaryHtml + `<div class="node-list">${nodesHtml}</div>`;
     }
 
     showMockNodes() {

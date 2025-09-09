@@ -212,6 +212,12 @@ type NodeEntry struct {
 	Host          string                 `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
 	Port          uint32                 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
 	Status        NodeStatus             `protobuf:"varint,4,opt,name=status,proto3,enum=controlplane.proto.v1.NodeStatus" json:"status,omitempty"`
+	CiscoId       string                 `protobuf:"bytes,5,opt,name=cisco_id,json=ciscoId,proto3" json:"cisco_id,omitempty"`
+	IpAddress     string                 `protobuf:"bytes,6,opt,name=ip_address,json=ipAddress,proto3" json:"ip_address,omitempty"`
+	Endpoints     []string               `protobuf:"bytes,7,rep,name=endpoints,proto3" json:"endpoints,omitempty"`
+	AgentType     string                 `protobuf:"bytes,8,opt,name=agent_type,json=agentType,proto3" json:"agent_type,omitempty"`
+	Region        string                 `protobuf:"bytes,9,opt,name=region,proto3" json:"region,omitempty"`
+	RegisteredAt  int64                  `protobuf:"varint,10,opt,name=registered_at,json=registeredAt,proto3" json:"registered_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -272,6 +278,48 @@ func (x *NodeEntry) GetStatus() NodeStatus {
 		return x.Status
 	}
 	return NodeStatus_NODE_STATUS_UNSPECIFIED
+}
+
+func (x *NodeEntry) GetCiscoId() string {
+	if x != nil {
+		return x.CiscoId
+	}
+	return ""
+}
+
+func (x *NodeEntry) GetIpAddress() string {
+	if x != nil {
+		return x.IpAddress
+	}
+	return ""
+}
+
+func (x *NodeEntry) GetEndpoints() []string {
+	if x != nil {
+		return x.Endpoints
+	}
+	return nil
+}
+
+func (x *NodeEntry) GetAgentType() string {
+	if x != nil {
+		return x.AgentType
+	}
+	return ""
+}
+
+func (x *NodeEntry) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *NodeEntry) GetRegisteredAt() int64 {
+	if x != nil {
+		return x.RegisteredAt
+	}
+	return 0
 }
 
 type NodeListResponse struct {

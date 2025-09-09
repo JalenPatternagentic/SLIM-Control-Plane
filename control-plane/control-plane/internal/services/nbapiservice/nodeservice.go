@@ -34,9 +34,15 @@ func (s *NodeService) ListNodes(
 	nodeEntries := make([]*controlplaneApi.NodeEntry, 0, len(storedNodes))
 	for _, node := range storedNodes {
 		nodeEntry := &controlplaneApi.NodeEntry{
-			Id:   node.ID,
-			Host: node.Host,
-			Port: node.Port,
+			Id:           node.ID,
+			Host:         node.Host,
+			Port:         node.Port,
+			CiscoId:      node.CiscoID,
+			IpAddress:    node.IPAddress,
+			Endpoints:    node.Endpoints,
+			AgentType:    node.AgentType,
+			Region:       node.Region,
+			RegisteredAt: node.RegisteredAt,
 		}
 		nodeStatus, _ := s.cmdHandler.GetConnectionStatus(node.ID)
 		switch nodeStatus {
@@ -59,10 +65,26 @@ func (s *NodeService) GetNodeByID(nodeID string) (*controlplaneApi.NodeEntry, er
 		return nil, err
 	}
 	nodeEntry := &controlplaneApi.NodeEntry{
-		Id:   storedNode.ID,
-		Host: storedNode.Host,
-		Port: storedNode.Port,
+		Id:           storedNode.ID,
+		Host:         storedNode.Host,
+		Port:         storedNode.Port,
+		CiscoId:      storedNode.CiscoID,
+		IpAddress:    storedNode.IPAddress,
+		Endpoints:    storedNode.Endpoints,
+		AgentType:    storedNode.AgentType,
+		Region:       storedNode.Region,
+		RegisteredAt: storedNode.RegisteredAt,
 	}
+	
+	// Get current status from connection handler
+	nodeStatus, _ := s.cmdHandler.GetConnectionStatus(storedNode.ID)
+	switch nodeStatus {
+	case nodecontrol.NodeStatusConnected:
+		nodeEntry.Status = controlplaneApi.NodeStatus_CONNECTED
+	case nodecontrol.NodeStatusNotConnected:
+		nodeEntry.Status = controlplaneApi.NodeStatus_NOT_CONNECTED
+	}
+	
 	return nodeEntry, nil
 }
 

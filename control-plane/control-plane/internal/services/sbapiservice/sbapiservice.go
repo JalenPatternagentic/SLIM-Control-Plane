@@ -2,11 +2,14 @@ package sbapiservice
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
+	"google.golang.org/grpc/peer"
 
 	controllerapi "github.com/agntcy/slim/control-plane/common/proto/controller/v1"
 	"github.com/agntcy/slim/control-plane/control-plane/internal/config"
@@ -114,8 +117,35 @@ func (s *sbAPIService) OpenControlChannel(stream controllerapi.ControllerService
 		s.activityTimestamps[registeredNodeID] = time.Now()
 		s.counterMutex.Unlock()
 		
+		// Extract connection information from gRPC context
+		peer, ok := peer.FromContext(stream.Context())
+		peerAddr := "unknown"
+		if ok {
+			peerAddr = peer.Addr.String()
+		}
+		
+		// Parse IP address from peer address (remove port)
+		ipAddress := peerAddr
+		if strings.Contains(peerAddr, ":") {
+			ipAddress = strings.Split(peerAddr, ":")[0]
+		}
+		
+		// Generate Cisco ID from node pattern
+		ciscoID := s.generateCiscoID(registeredNodeID)
+		
+		// Determine agent type from node ID
+		agentType := s.extractAgentType(registeredNodeID)
+		
+		// Create enhanced node with connection information
 		_, err = s.dbService.SaveNode(db.Node{
-			ID: registeredNodeID,
+			ID:           registeredNodeID,
+			CiscoID:      ciscoID,
+			IPAddress:    ipAddress,
+			Endpoints:    []string{fmt.Sprintf("grpc://%s:50052", ipAddress)},
+			AgentType:    agentType,
+			Region:       "auto-detected",
+			Status:       "CONNECTED",
+			RegisteredAt: time.Now().Unix(),
 		})
 		if err != nil {
 			zlog.Error().Msgf("Error saving node: %v", err)
@@ -387,6 +417,29 @@ func (s *sbAPIService) handleNodeMessages(stream controllerapi.ControllerService
 			)
 		}
 	}
+}
+
+// generateCiscoID generates a Cisco-style ID from node ID
+func (s *sbAPIService) generateCiscoID(nodeID string) string {
+	// Extract agent name from node ID (org/namespace/agent)
+	parts := strings.Split(nodeID, "/")
+	if len(parts) >= 3 {
+		agentName := strings.ToUpper(parts[2])
+		return fmt.Sprintf("CSR-%s-001", agentName)
+	}
+	return fmt.Sprintf("CSR-AGENT-001")
+}
+
+// extractAgentType determines agent type from node ID
+func (s *sbAPIService) extractAgentType(nodeID string) string {
+	if strings.Contains(nodeID, "question") {
+		return "question_agent"
+	} else if strings.Contains(nodeID, "answer") {
+		return "answer_agent"
+	} else if strings.Contains(nodeID, "test") {
+		return "test_agent"
+	}
+	return "slim_node"
 }
 
 // GetMessageStatistics returns real message statistics from gRPC southbound connections

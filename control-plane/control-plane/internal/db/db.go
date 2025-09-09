@@ -28,9 +28,16 @@ type DataAccess interface {
 }
 
 type Node struct {
-	ID   string
-	Host string
-	Port uint32
+	ID         string
+	Host       string
+	Port       uint32
+	CiscoID    string    // Cisco identification
+	IPAddress  string    // IP address of the agent
+	Endpoints  []string  // Available endpoints
+	AgentType  string    // Type of agent (question-agent, answer-agent, etc.)
+	Region     string    // Geographic region
+	Status     string    // Connection status
+	RegisteredAt int64   // Registration timestamp
 }
 
 type Connection struct {
