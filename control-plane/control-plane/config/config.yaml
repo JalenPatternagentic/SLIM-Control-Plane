@@ -9,3 +9,10 @@ southbound:
   httpPort: 50052
   logging:
     level: DEBUG
+
+# AWS Integration for live infrastructure monitoring
+aws:
+  enabled: true
+  regions:
+    - us-west-2
+  profile: pattern-dev

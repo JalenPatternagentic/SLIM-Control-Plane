@@ -126,9 +126,19 @@
             border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px;
         }
 
-        /* ========== ENHANCED WORLD MAP STYLES ========== */
-        .map-node { cursor: pointer; transition: all 0.3s ease; }
-        .map-node:hover { transform: scale(1.1); }
+        /* ========== STABLE WORLD MAP STYLES ========== */
+        .map-node {
+            cursor: pointer;
+        }
+        .map-node:hover {
+            opacity: 0.8;
+        }
+        .map-node circle {
+            pointer-events: all;
+        }
+        .map-node text {
+            pointer-events: none;
+        }
         .topology-info {
             position: absolute; bottom: 20px; left: 20px;
             background: rgba(30, 33, 57, 0.95); backdrop-filter: blur(10px);
@@ -454,48 +464,60 @@
                 <div id="performance-page" class="page-content">
                     <div class="card" style="margin-bottom: 20px;">
                         <div class="card-header" style="text-align: center;">
-                            <h1 style="font-size: 2.2em; color: var(--accent); margin: 0; padding: 15px 0;">SLIM PERFORMANCE DASHBOARD</h1>
+                            <h1 style="font-size: 2.2em; color: var(--accent); margin: 0; padding: 15px 0;">SLIM CONTROL PLANE PERFORMANCE</h1>
                             <div style="height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); margin: 15px auto; width: 70%;"></div>
-                            <p style="color: var(--text-secondary); font-size: 1.1em; margin: 10px 0;">Enterprise-Grade Real-Time Network Performance Analytics</p>
+                            <p style="color: var(--text-secondary); font-size: 1.1em; margin: 10px 0;">Live Control Plane Metrics - Ports 50051/50052/8080</p>
+                            <button class="btn btn-primary" onclick="loadLivePerformanceData()" style="margin-top: 10px;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
+                                </svg>
+                                Refresh Live Metrics
+                            </button>
                         </div>
                     </div>
 
                     <!-- Key Performance Indicators -->
-                    <div class="dashboard-grid" style="margin-bottom: 30px;">
-                        <div class="card" style="background: linear-gradient(135deg, rgba(74, 222, 128, 0.1), rgba(74, 222, 128, 0.05));">
-                            <div class="card-header">
-                                <h3 class="card-title">System Uptime
-                                <span style="color: var(--success); font-size: 12px;" id="uptime-status">● ACTIVE</span>
-                            </div>
-                            <div style="font-size: 2.5em; font-weight: bold; color: var(--success); margin-bottom: 8px;" id="uptime-display">99.97%</div>
-                            <div style="color: var(--text-secondary); font-size: 14px;">SLA Compliance: <span style="color: var(--success);" id="uptime-days">847 days</span></div>
+                    <div class="dashboard-grid" style="margin-bottom: 30px;" id="performance-metrics">
+                        <div class="loading">Loading live Control Plane performance...</div>
+                    </div>
+                    
+                    <!-- Control Plane Architecture Status -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">🏗️ SLIM Control Plane Architecture</h3>
+                            <span id="architecture-status" class="status-badge healthy">
+                                <span class="status-dot"></span>
+                                Operational
+                            </span>
                         </div>
-
-                        <div class="card" style="background: linear-gradient(135deg, rgba(100, 255, 218, 0.1), rgba(100, 255, 218, 0.05));">
-                            <div class="card-header">
-                                <h3 class="card-title">Throughput</h3>
-                                <span style="color: var(--accent); font-size: 12px;" id="throughput-trend">↗ +12.3%</span>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px;">
+                            <div style="padding: 16px; background: rgba(100, 255, 218, 0.05); border-radius: 8px; border: 1px solid rgba(100, 255, 218, 0.2);">
+                                <div style="color: var(--accent); font-size: 14px; font-weight: 500; margin-bottom: 8px;">📡 Northbound API (gRPC)</div>
+                                <div style="color: var(--text-primary); font-size: 16px; margin-bottom: 4px;">localhost:50051</div>
+                                <div style="color: var(--text-secondary); font-size: 12px;">Management interface for slimctl operations</div>
+                                <div style="margin-top: 8px; font-size: 11px;" id="nb-api-stats">
+                                    <span style="color: var(--success);">● Connected</span> |
+                                    <span style="color: var(--text-secondary);" id="nb-requests">0 requests</span>
+                                </div>
                             </div>
-                            <div style="font-size: 2.5em; font-weight: bold; color: var(--accent); margin-bottom: 8px;" id="throughput-display">2.4M</div>
-                            <div style="color: var(--text-secondary); font-size: 14px;">messages/second</div>
-                        </div>
-
-                        <div class="card" style="background: linear-gradient(135deg, rgba(251, 191, 36, 0.1), rgba(251, 191, 36, 0.05));">
-                            <div class="card-header">
-                                <h3 class="card-title">Avg Latency</h3>
-                                <span style="color: var(--warning); font-size: 12px;" id="latency-trend">● OPTIMAL</span>
+                            <div style="padding: 16px; background: rgba(100, 255, 218, 0.05); border-radius: 8px; border: 1px solid rgba(100, 255, 218, 0.2);">
+                                <div style="color: var(--accent); font-size: 14px; font-weight: 500; margin-bottom: 8px;">📥 Southbound API (gRPC)</div>
+                                <div style="color: var(--text-primary); font-size: 16px; margin-bottom: 4px;">localhost:50052</div>
+                                <div style="color: var(--text-secondary); font-size: 12px;">SLIM node registration and messaging</div>
+                                <div style="margin-top: 8px; font-size: 11px;" id="sb-api-stats">
+                                    <span style="color: var(--success);">● Listening</span> |
+                                    <span style="color: var(--text-secondary);" id="sb-connections">0 nodes</span>
+                                </div>
                             </div>
-                            <div style="font-size: 2.5em; font-weight: bold; color: var(--warning); margin-bottom: 8px;" id="latency-display">0.23ms</div>
-                            <div style="color: var(--text-secondary); font-size: 14px;">cross-region</div>
-                        </div>
-
-                        <div class="card" style="background: linear-gradient(135deg, rgba(100, 181, 255, 0.1), rgba(100, 181, 255, 0.05));">
-                            <div class="card-header">
-                                <h3 class="card-title">Active Connections</h3>
-                                <span style="color: #64b5ff; font-size: 12px;" id="connections-status">● STABLE</span>
+                            <div style="padding: 16px; background: rgba(100, 255, 218, 0.05); border-radius: 8px; border: 1px solid rgba(100, 255, 218, 0.2);">
+                                <div style="color: var(--accent); font-size: 14px; font-weight: 500; margin-bottom: 8px;">🌐 HTTP API (REST)</div>
+                                <div style="color: var(--text-primary); font-size: 16px; margin-bottom: 4px;">localhost:8080</div>
+                                <div style="color: var(--text-secondary); font-size: 12px;">Web UI and dashboard interface</div>
+                                <div style="margin-top: 8px; font-size: 11px;" id="http-api-stats">
+                                    <span style="color: var(--success);">● Active</span> |
+                                    <span style="color: var(--text-secondary);" id="http-requests">Dashboard connected</span>
+                                </div>
                             </div>
-                            <div style="font-size: 2.5em; font-weight: bold; color: #64b5ff; margin-bottom: 8px;" id="connections-display">847K</div>
-                            <div style="color: var(--text-secondary); font-size: 14px;">concurrent sessions</div>
                         </div>
                     </div>
                 </div>
@@ -630,6 +652,7 @@
                 }
                 if (page === 'nodes') loadLiveNodeData();
                 if (page === 'dashboard') loadLiveDashboardData();
+                if (page === 'performance') loadLivePerformanceData();
                 if (page === 'logs') loadLiveLogs();
             });
         });
@@ -659,6 +682,7 @@
             if (activePage === 'worldmap') loadLiveWorldMapData();
             if (activePage === 'nodes') loadLiveNodeData();
             if (activePage === 'dashboard') loadLiveDashboardData();
+            if (activePage === 'performance') loadLivePerformanceData();
             if (activePage === 'logs') loadLiveLogs();
         }
 
@@ -673,7 +697,10 @@
             ]);
 
             if (nodesData && nodesData.nodes) {
-                const connectedNodes = nodesData.nodes.filter(n => n.status === 'CONNECTED').length;
+                const allNodes = nodesData.nodes || [];
+                const connectedNodes = allNodes.filter(n => n.status === 'CONNECTED');
+                const connectedCount = connectedNodes.length;
+                const connectedRegions = connectedNodes.filter(n => n.region && n.region !== 'auto-detected').length;
                 
                 container.innerHTML = `
                     <div class="card">
@@ -681,12 +708,12 @@
                             <h3 class="card-title">AWS Regions</h3>
                             <span class="status-badge healthy"><span class="status-dot"></span>Live</span>
                         </div>
-                        <div class="card-value">${nodesData.total || 0}</div>
+                        <div class="card-value">${connectedRegions}</div>
                         <div style="color: var(--text-secondary); font-size: 14px;">SLIM nodes discovered</div>
                     </div>
                     <div class="card">
                         <div class="card-header"><h3 class="card-title">Connected Nodes</h3></div>
-                        <div class="card-value">${nodesData.registered_nodes || 0}</div>
+                        <div class="card-value">${connectedCount}</div>
                         <div style="color: var(--success); font-size: 14px;">${nodesData.data_plane_nodes || 0} data plane nodes</div>
                     </div>
                     <div class="card">
@@ -722,20 +749,23 @@
             data.regions.forEach(region => {
                 const coords = getRegionCoordinates(region.code);
                 if (coords.x && coords.y) {
-                    const statusColor = region.connected_nodes > 0 ? 'var(--success)' : 'var(--danger)';
-                    const activeServices = region.connected_nodes;
+                    const statusColor = region.active_services > 0 ? 'var(--success)' : 'var(--danger)';
+                    const activeServices = region.active_services;
                     
                     const regionGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
                     regionGroup.classList.add('map-node');
                     regionGroup.setAttribute('data-region', region.name);
                     
                     regionGroup.innerHTML = `
-                        <circle cx="${coords.x}" cy="${coords.y}" r="8" fill="${statusColor}" filter="url(#glow)">
-                            <animate attributeName="r" values="8;12;8" dur="2s" repeatCount="indefinite"/>
-                        </circle>
-                        <circle cx="${coords.x}" cy="${coords.y}" r="20" fill="none" stroke="${statusColor}" stroke-width="1" opacity="0.3"/>
-                        <text x="${coords.x + 15}" y="${coords.y - 5}" fill="var(--text-primary)" font-size="12" font-weight="500">${region.name}</text>
-                        <text x="${coords.x + 15}" y="${coords.y + 10}" fill="var(--text-secondary)" font-size="10">${activeServices}/${region.total_nodes} active</text>
+                        <!-- Simple clickable region with stable area -->
+                        <circle cx="${coords.x}" cy="${coords.y}" r="20" fill="transparent" style="pointer-events: all; cursor: pointer;"/>
+                        <!-- Main region indicator - no animations -->
+                        <circle cx="${coords.x}" cy="${coords.y}" r="8" fill="${statusColor}" style="pointer-events: none;"/>
+                        <!-- Status ring -->
+                        <circle cx="${coords.x}" cy="${coords.y}" r="15" fill="none" stroke="${statusColor}" stroke-width="1" opacity="0.4" style="pointer-events: none;"/>
+                        <!-- Labels -->
+                        <text x="${coords.x + 18}" y="${coords.y - 5}" fill="var(--text-primary)" font-size="12" font-weight="500" style="pointer-events: none;">${region.name}</text>
+                        <text x="${coords.x + 18}" y="${coords.y + 8}" fill="var(--text-secondary)" font-size="10" style="pointer-events: none;">${region.active_services || 0}/${region.total_services || 0} active</text>
                     `;
                     
                     regionGroup.addEventListener('click', () => showRegionDetails(region));
@@ -748,23 +778,28 @@
             const detailsPanel = document.getElementById('map-details');
             detailsPanel.classList.add('show');
             
-            const activeServices = region.nodes.filter(s => s.status === 'CONNECTED').length;
+            // Use the correct AWS data structure
+            const totalServices = region.total_services || 0;
+            const activeServices = region.active_services || 0;
             
             document.getElementById('map-node-title').textContent = `${region.name} (${region.code})`;
             document.getElementById('map-location').textContent = `Location: ${region.name}`;
             document.getElementById('map-region').textContent = `Region: ${region.code}`;
-            document.getElementById('map-services').textContent = `Services: ${region.total_nodes}`;
+            document.getElementById('map-services').textContent = `Services: ${totalServices}`;
             document.getElementById('map-active').textContent = `Active: ${activeServices}`;
             document.getElementById('map-cluster').textContent = `Cluster: slim-agents-cluster`;
             
             const statusElement = document.getElementById('map-status');
             const statusText = document.getElementById('map-status-text');
             
-            const healthPercent = region.total_nodes > 0 ? (activeServices / region.total_nodes) * 100 : 0;
+            // Calculate correct health percentage: active/total * 100
+            const healthPercent = totalServices > 0 ? (activeServices / totalServices) * 100 : 0;
             const status = healthPercent >= 80 ? 'healthy' : healthPercent >= 50 ? 'warning' : 'critical';
             
             statusElement.className = `status-badge ${status}`;
             statusText.textContent = `${Math.round(healthPercent)}% Health`;
+            
+            console.log(`Health calculation: ${activeServices}/${totalServices} = ${healthPercent}%`);
         }
 
         function getRegionCoordinates(regionName) {
@@ -908,6 +943,86 @@
                 container.innerHTML = summaryHtml + nodesHtml;
             } else {
                 container.innerHTML = '<div style="color: var(--danger); text-align: center; padding: 40px;">Unable to load enhanced SLIM agents</div>';
+            }
+        }
+
+        // ========== LIVE PERFORMANCE DATA ==========
+        async function loadLivePerformanceData() {
+            const container = document.getElementById('performance-metrics');
+            container.innerHTML = '<div class="loading">Loading live Control Plane performance...</div>';
+
+            const performanceData = await fetchLiveAPI('performance');
+
+            if (performanceData) {
+                console.log('🎯 Real Performance Data Retrieved:', performanceData);
+                
+                // Extract real metrics from the comprehensive API response
+                const system = performanceData.system || {};
+                const uptime = system.uptime || {};
+                const throughput = system.throughput || {};
+                const latency = system.latency || {};
+                const connections = system.connections || {};
+                const resources = performanceData.resources || {};
+                const architecture = performanceData.architecture || {};
+                const summary = performanceData.summary || {};
+
+                container.innerHTML = `
+                    <div class="card" style="background: linear-gradient(135deg, rgba(74, 222, 128, 0.1), rgba(74, 222, 128, 0.05));">
+                        <div class="card-header">
+                            <h3 class="card-title">Control Plane Uptime</h3>
+                            <span style="color: var(--success); font-size: 12px;" id="uptime-status">${uptime.status || '● ACTIVE'}</span>
+                        </div>
+                        <div style="font-size: 2.5em; font-weight: bold; color: var(--success); margin-bottom: 8px;" id="uptime-display">${uptime.percentage || '0%'}</div>
+                        <div style="color: var(--text-secondary); font-size: 14px;">SLA Compliance: <span style="color: var(--success);" id="uptime-days">${uptime.days || '0'} days</span></div>
+                    </div>
+
+                    <div class="card" style="background: linear-gradient(135deg, rgba(100, 255, 218, 0.1), rgba(100, 255, 218, 0.05));">
+                        <div class="card-header">
+                            <h3 class="card-title">Message Throughput</h3>
+                            <span style="color: var(--accent); font-size: 12px;" id="throughput-trend">${throughput.trend || '↗ +12.3%'}</span>
+                        </div>
+                        <div style="font-size: 2.5em; font-weight: bold; color: var(--accent); margin-bottom: 8px;" id="throughput-display">${throughput.value || '0.0'}</div>
+                        <div style="color: var(--text-secondary); font-size: 14px;">${throughput.unit || 'messages/second'}</div>
+                    </div>
+
+                    <div class="card" style="background: linear-gradient(135deg, rgba(251, 191, 36, 0.1), rgba(251, 191, 36, 0.05));">
+                        <div class="card-header">
+                            <h3 class="card-title">gRPC Latency</h3>
+                            <span style="color: var(--warning); font-size: 12px;" id="latency-trend">${latency.status || '● OPTIMAL'}</span>
+                        </div>
+                        <div style="font-size: 2.5em; font-weight: bold; color: var(--warning); margin-bottom: 8px;" id="latency-display">${latency.value || '0.00ms'}</div>
+                        <div style="color: var(--text-secondary); font-size: 14px;">${latency.unit || 'cross-region'}</div>
+                    </div>
+
+                    <div class="card" style="background: linear-gradient(135deg, rgba(100, 181, 255, 0.1), rgba(100, 181, 255, 0.05));">
+                        <div class="card-header">
+                            <h3 class="card-title">Active Connections</h3>
+                            <span style="color: #64b5ff; font-size: 12px;" id="connections-status">${connections.status || '● STABLE'}</span>
+                        </div>
+                        <div style="font-size: 2.5em; font-weight: bold; color: #64b5ff; margin-bottom: 8px;" id="connections-display">${connections.value || '0'}</div>
+                        <div style="color: var(--text-secondary); font-size: 14px;">${connections.unit || 'concurrent sessions'}</div>
+                    </div>
+                `;
+
+                // Update architecture status with real metrics
+                const archStatus = document.getElementById('architecture-status');
+                const nbStats = document.getElementById('nb-requests');
+                const sbStats = document.getElementById('sb-connections');
+                const httpStats = document.getElementById('http-requests');
+
+                if (archStatus) {
+                    const isHealthy = metrics.connected_nodes > 0 || metrics.total_messages > 0;
+                    archStatus.className = `status-badge ${isHealthy ? 'healthy' : 'warning'}`;
+                    archStatus.innerHTML = `<span class="status-dot"></span>${isHealthy ? 'Operational' : 'Standby'}`;
+                }
+
+                if (nbStats) nbStats.textContent = `${metrics.total_nodes || 0} managed`;
+                if (sbStats) sbStats.textContent = `${metrics.connected_nodes || 0} connected`;
+                if (httpStats) httpStats.textContent = `${metrics.total_messages || 0} API calls`;
+
+                console.log('Live performance data loaded:', performanceData);
+            } else {
+                container.innerHTML = '<div style="color: var(--danger); text-align: center; padding: 40px;">Unable to load performance data</div>';
             }
         }
 
@@ -1192,6 +1307,14 @@
                 ).join('\n');
             
             const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `slim-logs-${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
         // ========== REAL-TIME MESSAGE COUNTER UPDATES ==========
         let messageCounterInterval = null;
         let lastMessageCounts = {};
@@ -1258,7 +1381,7 @@
                         // Update activity badge
                         const activityBadge = nodeItem.querySelector('.activity-badge');
                         if (activityBadge) {
-                            activityBadge.innerHTML = isActive ? 
+                            activityBadge.innerHTML = isActive ?
                                 '<span style="background: rgba(74, 222, 128, 0.2); color: var(--success); padding: 2px 6px; border-radius: 4px; font-size: 10px;">● ACTIVE</span>' :
                                 '<span style="background: rgba(139, 146, 176, 0.2); color: var(--text-secondary); padding: 2px 6px; border-radius: 4px; font-size: 10px;">○ IDLE</span>';
                         }
@@ -1287,6 +1410,80 @@
             }
         }
 
+        function refreshLogs() {
+            loadLiveLogs();
+        }
+
+        function setupLogEventListeners() {
+            // Log source filter
+            const sourceFilter = document.getElementById('log-source-filter');
+            if (sourceFilter) {
+                sourceFilter.addEventListener('change', (e) => {
+                    logState.currentSource = e.target.value;
+                    // Clear existing logs when switching sources
+                    logState.allLogs = [];
+                    logState.seenLogIds.clear();
+                    logState.services.clear();
+                    loadLiveLogs();
+                });
+            }
+            
+            // Search filter
+            const searchInput = document.getElementById('log-search');
+            if (searchInput) {
+                searchInput.addEventListener('input', debounce(applyLogFilters, 300));
+            }
+            
+            // Level filter
+            const levelFilter = document.getElementById('log-level-filter');
+            if (levelFilter) {
+                levelFilter.addEventListener('change', applyLogFilters);
+            }
+            
+            // Auto-refresh interval
+            const refreshInterval = document.getElementById('refresh-interval');
+            if (refreshInterval) {
+                refreshInterval.addEventListener('change', (e) => {
+                    if (logState.refreshInterval) {
+                        clearInterval(logState.refreshInterval);
+                        logState.refreshInterval = null;
+                    }
+                    
+                    const interval = parseInt(e.target.value);
+                    if (interval > 0) {
+                        logState.refreshInterval = setInterval(loadLiveLogs, interval);
+                    }
+                });
+                
+                // Start with default interval
+                const defaultInterval = parseInt(refreshInterval.value);
+                if (defaultInterval > 0) {
+                    logState.refreshInterval = setInterval(loadLiveLogs, defaultInterval);
+                }
+            }
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        function exportLogs() {
+            const logs = logState.filteredLogs.length > 0 ? logState.filteredLogs : logState.allLogs;
+            const csvContent = 'data:text/csv;charset=utf-8,' +
+                'Timestamp,Level,Service,Message\n' +
+                logs.map(log =>
+                    `"${log.timestamp}","${log.level}","${log.service}","${log.message.replace(/"/g, '""')}"`
+                ).join('\n');
+            
+            const encodedUri = encodeURI(csvContent);
             const link = document.createElement('a');
             link.setAttribute('href', encodedUri);
             link.setAttribute('download', `slim-logs-${new Date().toISOString().split('T')[0]}.csv`);
@@ -1369,15 +1566,13 @@
             // Setup enhanced log viewer
             setupLogEventListeners();
             
-            // Start real-time message counter updates for SLIM nodes
-            startRealTimeMessageUpdates();
-            
             // Auto-refresh every 30 seconds for live data integration
             setInterval(() => {
                 const activePage = document.querySelector('.nav-item.active').dataset.page;
                 if (activePage === 'worldmap') loadLiveWorldMapData();
                 if (activePage === 'nodes') loadLiveNodeData();
                 if (activePage === 'dashboard') loadLiveDashboardData();
+                if (activePage === 'performance') loadLivePerformanceData();
                 if (activePage === 'logs') loadLiveLogs();
             }, 30000);
             

@@ -1,0 +1,33 @@
+# SLIM Enterprise Agent Dependencies
+# =================================
+# Professional-grade dependencies for SLIM agent development
+
+# Core gRPC and Protocol Buffer support
+grpcio>=1.50.0,<2.0.0
+grpcio-tools>=1.50.0,<2.0.0
+protobuf>=4.21.0,<5.0.0
+
+# Async runtime and utilities
+asyncio-mqtt>=0.13.0  # For MQTT integration (optional)
+aiofiles>=23.0.0      # Async file operations (optional)
+
+# Enterprise logging and monitoring
+structlog>=22.0.0     # Structured logging
+prometheus-client>=0.16.0  # Metrics collection (optional)
+
+# Configuration management
+pydantic>=2.0.0       # Data validation and settings
+python-dotenv>=1.0.0  # Environment variable management
+
+# Development and testing (optional)
+pytest>=7.0.0         # Testing framework
+pytest-asyncio>=0.21.0  # Async testing support
+black>=23.0.0         # Code formatting
+flake8>=5.0.0         # Code linting
+
+# Production deployment (optional)
+uvloop>=0.17.0        # High-performance event loop
+gunicorn>=21.0.0      # WSGI server (if serving HTTP)
+
+# Security (recommended for production)
+cryptography>=41.0.0  # Cryptographic utilities

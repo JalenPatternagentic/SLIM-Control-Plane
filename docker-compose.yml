@@ -1,0 +1,159 @@
+version: '3.8'
+
+services:
+  # Real SLIM Data Plane Server (from ECR) - Foundation that Control Plane reads from
+  slim-data-plane:
+    image: slim:latest
+    container_name: slim-data-plane
+    ports:
+      - "46357:46357"  # SLIM Data Plane Pubsub API
+      - "46358:46358"  # SLIM Data Plane Controller API (Control Plane queries this)
+    command: ["/slim", "--config", "/config/config.yaml"]
+    volumes:
+      - ./config/slim-node-config.yaml:/config/config.yaml:ro
+    environment:
+      - ENV=development
+      - LOG_LEVEL=debug
+    networks:
+      - slim-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:46358/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # SLIM Question Agent - Real agent from ECR
+  question-agent:
+    image: 085016484061.dkr.ecr.us-west-2.amazonaws.com/question-agent:latest
+    container_name: slim-question-agent
+    environment:
+      - ENV=development
+      - LOG_LEVEL=debug
+      - SLIM_CONTROL_PLANE_HOST=control-plane
+      - SLIM_CONTROL_PLANE_PORT=50052
+    networks:
+      - slim-network
+    depends_on:
+      - control-plane
+    restart: unless-stopped
+
+  # SLIM Answer Agent - Real agent from ECR
+  answer-agent:
+    image: 085016484061.dkr.ecr.us-west-2.amazonaws.com/answer-agent:latest
+    container_name: slim-answer-agent
+    environment:
+      - ENV=development
+      - LOG_LEVEL=debug
+      - SLIM_CONTROL_PLANE_HOST=control-plane
+      - SLIM_CONTROL_PLANE_PORT=50052
+    networks:
+      - slim-network
+    depends_on:
+      - control-plane
+    restart: unless-stopped
+
+  # SLIM Control Plane - Core SLIM functionality (agents, monitoring, messages)
+  control-plane:
+    build:
+      context: ./control-plane
+      dockerfile: Dockerfile
+    image: slim-control-plane:latest
+    container_name: slim-control-plane
+    ports:
+      - "50051:50051"  # gRPC Northbound API (management)
+      - "50052:50052"  # gRPC Southbound API (agent connections)
+      - "8080:8080"    # HTTP API (WebUI + REST endpoints)
+    environment:
+      - AWS_REGION=us-west-2
+      - AWS_ECS_CLUSTER_NAME=slim-agents-cluster
+      - AWS_PROFILE=pattern-dev
+      - NB_API_LOG_LEVEL=info
+      - SB_API_LOG_LEVEL=info
+      - DATA_PLANE_URL=http://slim-data-plane:46358
+    volumes:
+      - ~/.aws:/root/.aws:ro
+    networks:
+      - slim-network
+    depends_on:
+      - slim-data-plane
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8080/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # AWS World Map Service - ONLY geographical visualization of AWS ECS services
+  worldmap-service:
+    build:
+      context: ./worldmap-service
+      dockerfile: Dockerfile
+    image: slim-worldmap:latest
+    container_name: slim-worldmap
+    ports:
+      - "8081:8081"    # AWS World Map API
+    environment:
+      - PORT=8081
+      - SLIM_CONTROL_PLANE_URL=http://control-plane:8080
+      - AWS_REGION=us-west-2
+      - AWS_ECS_CLUSTER_NAME=slim-agents-cluster
+      - AWS_PROFILE=pattern-dev
+    volumes:
+      - ~/.aws:/root/.aws:ro
+    networks:
+      - slim-network
+    depends_on:
+      - slim-data-plane
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8081/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # SLIM Web UI - Dashboard connecting to both services
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    image: slim-ui:latest
+    container_name: slim-ui
+    ports:
+      - "3000:3000"    # Web Dashboard
+    environment:
+      - CONTROL_PLANE_URL=http://control-plane:8080
+      - WORLDMAP_API_URL=http://worldmap-service:8081
+      - NODE_ENV=development
+    networks:
+      - slim-network
+    depends_on:
+      - control-plane
+      - worldmap-service
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+networks:
+  slim-network:
+    driver: bridge
+    name: slim-network
+
+# Usage:
+# Local Development:
+#   docker-compose up --build
+#
+# Production:
+#   docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Services:
+#   - SLIM Control Plane: http://localhost:8080 (agents, monitoring)
+#   - AWS World Map: http://localhost:8081 (geographical visualization)
+#   - Web Dashboard: http://localhost:3000 (unified interface)

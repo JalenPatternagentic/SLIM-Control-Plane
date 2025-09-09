@@ -1,31 +1,22 @@
-FROM --platform=${BUILDPLATFORM} golang:1.24 AS builder
+FROM golang:1.24 AS builder
 
-ARG TARGETOS
-ARG TARGETARCH
+WORKDIR /app
 
-SHELL ["/usr/bin/bash", "-c"]
+# Copy the entire control-plane context
+COPY . .
 
-WORKDIR /
+# Build from the control-plane subdirectory  
+WORKDIR /app/control-plane
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o control-plane ./cmd
 
-# Install unzip
-RUN apt update && apt install unzip
-
-# Copy all the necessary sources from the repo root
-COPY . /ctx
-WORKDIR /ctx/control-plane
-
-# Install task runner
-RUN sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin
-
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} task control-plane:build
-
-## https://github.com/GoogleContainerTools/distroless
-FROM gcr.io/distroless/static:nonroot AS control-plane
+# Use distroless image for final stage
+FROM gcr.io/distroless/static:nonroot
 
 WORKDIR /
 
-COPY --from=builder /ctx/.dist/bin/control-plane .
-COPY --from=builder /ctx/.dist/bin/slimctl .
-COPY --from=builder /ctx/control-plane/control-plane/config/config.yaml .
+# Copy the binary
+COPY --from=builder /app/control-plane/control-plane /control-plane
+COPY --from=builder /app/control-plane/config/config.yaml /config.yaml
 
-ENTRYPOINT ["/control-plane", "--config", "config.yaml"]
+# Use the binary as entrypoint
+ENTRYPOINT ["/control-plane", "--config", "/config.yaml"]
