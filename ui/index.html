@@ -155,6 +155,17 @@
         /* ========== ANIMATIONS ========== */
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
         @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        /* Green flashing animation for active AWS regions */
+        @keyframes greenFlash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        @keyframes greenGlow {
+            0%, 100% { filter: drop-shadow(0 0 3px var(--success)); }
+            50% { filter: drop-shadow(0 0 8px var(--success)); }
+        }
 
         /* Enhanced Visual Demo Styles */
         @keyframes pulse-ring {
@@ -691,16 +702,25 @@
             const container = document.getElementById('dashboard-cards');
             container.innerHTML = '<div class="loading">Loading live SLIM data...</div>';
 
-            const [nodesData, healthData] = await Promise.all([
+            const [nodesData, healthData, worldMapData] = await Promise.all([
                 fetchLiveAPI('nodes'),
-                fetchLiveAPI('health')
+                fetchLiveAPI('health'),
+                fetchLiveAPI('worldmap')
             ]);
 
             if (nodesData && nodesData.nodes) {
                 const allNodes = nodesData.nodes || [];
                 const connectedNodes = allNodes.filter(n => n.status === 'CONNECTED');
                 const connectedCount = connectedNodes.length;
-                const connectedRegions = connectedNodes.filter(n => n.region && n.region !== 'auto-detected').length;
+                
+                // Count AWS regions from world map data instead of SLIM nodes
+                const awsRegions = worldMapData && worldMapData.regions ? worldMapData.regions.length : 0;
+                
+                // Calculate average CPU usage from connected nodes
+                const avgCpuUsage = connectedNodes.length > 0 ?
+                    connectedNodes.reduce((sum, node) => sum + (node.cpu_usage || 0), 0) / connectedNodes.length : 0;
+                const cpuStatus = avgCpuUsage > 80 ? 'critical' : avgCpuUsage > 60 ? 'warning' : 'healthy';
+                const cpuColor = avgCpuUsage > 80 ? 'var(--danger)' : avgCpuUsage > 60 ? 'var(--warning)' : 'var(--success)';
                 
                 container.innerHTML = `
                     <div class="card">
@@ -708,13 +728,24 @@
                             <h3 class="card-title">AWS Regions</h3>
                             <span class="status-badge healthy"><span class="status-dot"></span>Live</span>
                         </div>
-                        <div class="card-value">${connectedRegions}</div>
-                        <div style="color: var(--text-secondary); font-size: 14px;">SLIM nodes discovered</div>
+                        <div class="card-value">${awsRegions}</div>
+                        <div style="color: var(--text-secondary); font-size: 14px;">Active AWS regions</div>
                     </div>
                     <div class="card">
                         <div class="card-header"><h3 class="card-title">Connected Nodes</h3></div>
                         <div class="card-value">${connectedCount}</div>
                         <div style="color: var(--success); font-size: 14px;">${nodesData.data_plane_nodes || 0} data plane nodes</div>
+                    </div>
+                    <div class="card" style="background: linear-gradient(135deg, ${cpuColor}15, ${cpuColor}05);">
+                        <div class="card-header">
+                            <h3 class="card-title">🖥️ CPU Usage</h3>
+                            <span class="status-badge ${cpuStatus}"><span class="status-dot"></span>Live</span>
+                        </div>
+                        <div class="card-value" style="color: ${cpuColor};">${avgCpuUsage.toFixed(1)}%</div>
+                        <div style="color: var(--text-secondary); font-size: 14px;">Average agent CPU</div>
+                        <div style="margin-top: 12px; background: rgba(255,255,255,0.1); border-radius: 8px; height: 8px; overflow: hidden;">
+                            <div style="height: 100%; background: ${cpuColor}; width: ${avgCpuUsage}%; transition: width 0.5s ease;"></div>
+                        </div>
                     </div>
                     <div class="card">
                         <div class="card-header"><h3 class="card-title">Message Stats</h3></div>
@@ -756,14 +787,18 @@
                     regionGroup.classList.add('map-node');
                     regionGroup.setAttribute('data-region', region.name);
                     
+                    // Add green flashing animation for active regions
+                    const animationStyle = region.active_services > 0 ? 'animation: greenFlash 2s ease-in-out infinite;' : '';
+                    const glowStyle = region.active_services > 0 ? 'animation: greenGlow 3s ease-in-out infinite;' : '';
+                    
                     regionGroup.innerHTML = `
-                        <!-- Simple clickable region with stable area -->
+                        <!-- Stable clickable region area -->
                         <circle cx="${coords.x}" cy="${coords.y}" r="20" fill="transparent" style="pointer-events: all; cursor: pointer;"/>
-                        <!-- Main region indicator - no animations -->
-                        <circle cx="${coords.x}" cy="${coords.y}" r="8" fill="${statusColor}" style="pointer-events: none;"/>
-                        <!-- Status ring -->
-                        <circle cx="${coords.x}" cy="${coords.y}" r="15" fill="none" stroke="${statusColor}" stroke-width="1" opacity="0.4" style="pointer-events: none;"/>
-                        <!-- Labels -->
+                        <!-- Main region indicator with green flashing -->
+                        <circle cx="${coords.x}" cy="${coords.y}" r="8" fill="${statusColor}" style="pointer-events: none; ${animationStyle}"/>
+                        <!-- Status ring with subtle glow -->
+                        <circle cx="${coords.x}" cy="${coords.y}" r="15" fill="none" stroke="${statusColor}" stroke-width="1" opacity="0.4" style="pointer-events: none; ${glowStyle}"/>
+                        <!-- Stable labels -->
                         <text x="${coords.x + 18}" y="${coords.y - 5}" fill="var(--text-primary)" font-size="12" font-weight="500" style="pointer-events: none;">${region.name}</text>
                         <text x="${coords.x + 18}" y="${coords.y + 8}" fill="var(--text-secondary)" font-size="10" style="pointer-events: none;">${region.active_services || 0}/${region.total_services || 0} active</text>
                     `;
@@ -884,13 +919,41 @@
                         '<span style="background: rgba(74, 222, 128, 0.2); color: var(--success); padding: 2px 6px; border-radius: 4px; font-size: 10px;">● ACTIVE</span>' :
                         '<span style="background: rgba(139, 146, 176, 0.2); color: var(--text-secondary); padding: 2px 6px; border-radius: 4px; font-size: 10px;">○ IDLE</span>';
                     
+                    // CPU monitoring data
+                    const cpuUsage = service.cpu_usage || 0;
+                    const cpuStatus = cpuUsage > 80 ? 'critical' : cpuUsage > 60 ? 'warning' : 'healthy';
+                    const cpuColor = cpuUsage > 80 ? 'var(--danger)' : cpuUsage > 60 ? 'var(--warning)' : 'var(--success)';
+                    
                     return `
                         <div class="node-item" style="background: rgba(21, 25, 50, 0.7); border: 1px solid var(--border); border-left: 4px solid ${messageCount > 0 ? 'var(--success)' : 'var(--text-secondary)'};">
                             <div class="node-info" style="flex: 1;">
                                 <div style="display: flex; align-items: center; gap: 16px;">
-                                    <div class="node-icon" style="background: ${messageCount > 0 ? 'linear-gradient(135deg, var(--success) 0%, #4ade80 100%)' : 'linear-gradient(135deg, var(--text-secondary) 0%, #8892b0 100())'};">
+                                    <div class="node-icon" style="background: ${messageCount > 0 ? 'linear-gradient(135deg, var(--success) 0%, #4ade80 100%)' : 'linear-gradient(135deg, var(--text-secondary) 0%, #8892b0 100%)'};">
                                         ${agentType.includes('question') ? '❓' : agentType.includes('answer') ? '💬' : '🤖'}
                                     </div>
+                                    
+                                    <!-- CPU Gauge Visualization -->
+                                    <div style="display: flex; flex-direction: column; align-items: center; min-width: 80px;">
+                                        <div style="font-size: 10px; color: var(--text-secondary); margin-bottom: 4px;">CPU</div>
+                                        <div style="position: relative; width: 60px; height: 60px;">
+                                            <!-- Background circle -->
+                                            <svg width="60" height="60" style="transform: rotate(-90deg);">
+                                                <circle cx="30" cy="30" r="25" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="4"/>
+                                                <circle cx="30" cy="30" r="25" fill="none" stroke="${cpuColor}" stroke-width="4"
+                                                        stroke-dasharray="${2 * Math.PI * 25}"
+                                                        stroke-dashoffset="${2 * Math.PI * 25 * (1 - cpuUsage / 100)}"
+                                                        style="transition: stroke-dashoffset 0.5s ease;"/>
+                                            </svg>
+                                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+                                                        font-size: 12px; font-weight: bold; color: ${cpuColor};">
+                                                ${cpuUsage.toFixed(1)}%
+                                            </div>
+                                        </div>
+                                        <div style="font-size: 8px; color: ${cpuColor}; margin-top: 2px; text-transform: uppercase;">
+                                            ${cpuUsage > 80 ? 'HIGH' : cpuUsage > 60 ? 'MED' : 'LOW'}
+                                        </div>
+                                    </div>
+                                    
                                     <div style="flex: 1;">
                                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                                             <h3 style="margin: 0; color: var(--accent); font-size: 16px;">${service.id}</h3>
@@ -918,7 +981,7 @@
                                         </div>
                                         
                                         <!-- Live Message Counter -->
-                                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(100, 255, 218, 0.05); border-radius: 6px; border: 1px solid rgba(100, 255, 218, 0.2);">
+                                        <div class="message-counter-display" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(100, 255, 218, 0.05); border-radius: 6px; border: 1px solid rgba(100, 255, 218, 0.2);">
                                             <div style="color: ${messageColor}; font-weight: 500; font-size: 14px;">
                                                 📨 ${messageDisplay}
                                             </div>
@@ -972,8 +1035,8 @@
                             <h3 class="card-title">Control Plane Uptime</h3>
                             <span style="color: var(--success); font-size: 12px;" id="uptime-status">${uptime.status || '● ACTIVE'}</span>
                         </div>
-                        <div style="font-size: 2.5em; font-weight: bold; color: var(--success); margin-bottom: 8px;" id="uptime-display">${uptime.percentage || '0%'}</div>
-                        <div style="color: var(--text-secondary); font-size: 14px;">SLA Compliance: <span style="color: var(--success);" id="uptime-days">${uptime.days || '0'} days</span></div>
+                        <div style="font-size: 2.5em; font-weight: bold; color: var(--success); margin-bottom: 8px;" id="uptime-display">${uptime.duration || '0h'}</div>
+                        <div style="color: var(--text-secondary); font-size: 14px;">Percentage: <span style="color: var(--success);" id="uptime-percentage">${uptime.percentage || '0%'}</span></div>
                     </div>
 
                     <div class="card" style="background: linear-gradient(135deg, rgba(100, 255, 218, 0.1), rgba(100, 255, 218, 0.05));">
@@ -1011,14 +1074,14 @@
                 const httpStats = document.getElementById('http-requests');
 
                 if (archStatus) {
-                    const isHealthy = metrics.connected_nodes > 0 || metrics.total_messages > 0;
+                    const isHealthy = (summary.connected_nodes || 0) > 0 || (summary.total_messages || 0) > 0;
                     archStatus.className = `status-badge ${isHealthy ? 'healthy' : 'warning'}`;
                     archStatus.innerHTML = `<span class="status-dot"></span>${isHealthy ? 'Operational' : 'Standby'}`;
                 }
 
-                if (nbStats) nbStats.textContent = `${metrics.total_nodes || 0} managed`;
-                if (sbStats) sbStats.textContent = `${metrics.connected_nodes || 0} connected`;
-                if (httpStats) httpStats.textContent = `${metrics.total_messages || 0} API calls`;
+                if (nbStats) nbStats.textContent = `${summary.total_nodes || 0} managed`;
+                if (sbStats) sbStats.textContent = `${summary.connected_nodes || 0} connected`;
+                if (httpStats) httpStats.textContent = `${summary.total_messages || 0} API calls`;
 
                 console.log('Live performance data loaded:', performanceData);
             } else {
@@ -1338,7 +1401,7 @@
                 const messageStats = await fetchLiveAPI('message-stats');
                 if (!messageStats || !messageStats.nodes) return;
 
-                // Update only the message counter displays without full reload
+                // Update only the message counter displays and CPU gauges without full reload
                 const nodeItems = document.querySelectorAll('.node-item');
                 nodeItems.forEach(nodeItem => {
                     const nodeTitle = nodeItem.querySelector('h3');
@@ -1351,6 +1414,25 @@
                         const messageCount = nodeStats.message_count || 0;
                         const lastActivity = nodeStats.last_activity || 'Never';
                         const isActive = nodeStats.active || false;
+                        const cpuUsage = nodeStats.cpu_usage || 0;
+
+                        // Update CPU gauge display
+                        const cpuGauge = nodeItem.querySelector('svg circle:nth-child(2)');
+                        const cpuText = nodeItem.querySelector('svg').nextElementSibling;
+                        const cpuStatus = nodeItem.querySelector('svg').nextElementSibling.nextElementSibling;
+                        
+                        if (cpuGauge && cpuText && cpuStatus) {
+                            const cpuColor = cpuUsage > 80 ? 'var(--danger)' : cpuUsage > 60 ? 'var(--warning)' : 'var(--success)';
+                            const circumference = 2 * Math.PI * 25;
+                            const offset = circumference * (1 - cpuUsage / 100);
+                            
+                            cpuGauge.setAttribute('stroke', cpuColor);
+                            cpuGauge.setAttribute('stroke-dashoffset', offset);
+                            cpuText.style.color = cpuColor;
+                            cpuText.textContent = `${cpuUsage.toFixed(1)}%`;
+                            cpuStatus.style.color = cpuColor;
+                            cpuStatus.textContent = cpuUsage > 80 ? 'HIGH' : cpuUsage > 60 ? 'MED' : 'LOW';
+                        }
 
                         // Update message counter display
                         const messageDisplay = nodeItem.querySelector('.message-counter-display');

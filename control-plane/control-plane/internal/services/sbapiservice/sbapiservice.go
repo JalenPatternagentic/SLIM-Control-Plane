@@ -3,6 +3,7 @@ package sbapiservice
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -31,10 +32,13 @@ type sbAPIService struct {
 	nodeCommandHandler        nodecontrol.NodeCommandHandler
 	nodeRegistrationListeners []nodecontrol.NodeRegistrationHandler
 	groupservice              *groupservice.GroupService
-	// Real message statistics tracking
+	// Real message statistics tracking (actual communication)
 	messageCounters    map[string]int
 	activityTimestamps map[string]time.Time
-	counterMutex       sync.RWMutex
+	// Separate CPU monitoring tracking
+	cpuUsageData      map[string]float64
+	cpuTimestamps     map[string]time.Time
+	counterMutex      sync.RWMutex
 }
 
 func NewSBAPIService(
@@ -50,9 +54,12 @@ func NewSBAPIService(
 		nodeCommandHandler:        cmdHandler,
 		nodeRegistrationListeners: nodeRegistrationListeners,
 		groupservice:              groupservice,
-		// Initialize real message tracking
+		// Initialize real message tracking (actual communication)
 		messageCounters:    make(map[string]int),
 		activityTimestamps: make(map[string]time.Time),
+		// Initialize CPU monitoring tracking (separate from messages)
+		cpuUsageData:      make(map[string]float64),
+		cpuTimestamps:     make(map[string]time.Time),
 	}
 }
 
@@ -203,11 +210,41 @@ func (s *sbAPIService) handleNodeMessages(stream controllerapi.ControllerService
 			return err
 		}
 		
-		// Increment real message counter for every message received
-		s.counterMutex.Lock()
-		s.messageCounters[registeredNodeID]++
-		s.activityTimestamps[registeredNodeID] = time.Now()
-		s.counterMutex.Unlock()
+		// Check if this is a CPU monitoring message vs actual communication
+		isCPUMonitoring := false
+		if ackPayload, ok := msg.Payload.(*controllerapi.ControlMessage_Ack); ok {
+			if ackPayload.Ack != nil && len(ackPayload.Ack.Messages) > 0 {
+				// Check if any message contains CPU usage indicator
+				for _, message := range ackPayload.Ack.Messages {
+					if strings.Contains(message, "CPU usage:") || strings.Contains(message, "active -") {
+						isCPUMonitoring = true
+						// Extract CPU usage from message
+						if strings.Contains(message, "CPU usage:") {
+							// Parse "CPU usage: X.X%" format
+							parts := strings.Split(message, "CPU usage: ")
+							if len(parts) > 1 {
+								cpuStr := strings.TrimSuffix(parts[1], "%")
+								if cpuVal, err := strconv.ParseFloat(cpuStr, 64); err == nil {
+									s.counterMutex.Lock()
+									s.cpuUsageData[registeredNodeID] = cpuVal
+									s.cpuTimestamps[registeredNodeID] = time.Now()
+									s.counterMutex.Unlock()
+								}
+							}
+						}
+						break
+					}
+				}
+			}
+		}
+		
+		// Only increment message counter for actual communication (not CPU monitoring)
+		if !isCPUMonitoring {
+			s.counterMutex.Lock()
+			s.messageCounters[registeredNodeID]++
+			s.activityTimestamps[registeredNodeID] = time.Now()
+			s.counterMutex.Unlock()
+		}
 		
 		switch payload := msg.Payload.(type) {
 		case *controllerapi.ControlMessage_DeregisterNodeRequest:
@@ -454,24 +491,36 @@ func (s *sbAPIService) GetMessageStatistics() map[string]interface{} {
 	for nodeID, messageCount := range s.messageCounters {
 		lastActivity := s.activityTimestamps[nodeID]
 		
+		// Get CPU data for this node
+		cpuUsage := s.cpuUsageData[nodeID]
+		cpuTimestamp := s.cpuTimestamps[nodeID]
+		
 		// Consider node active if it had activity in the last 30 seconds
 		isActive := time.Since(lastActivity) < 30*time.Second
+		
+		// Also consider CPU monitoring for activity (but don't count CPU as messages)
+		if time.Since(cpuTimestamp) < 30*time.Second {
+			isActive = true
+		}
+		
 		if isActive {
 			activeNodes++
 		}
 		
 		nodeStats[nodeID] = map[string]interface{}{
-			"node_id":       nodeID,
-			"message_count": messageCount,
-			"last_activity": lastActivity.Format(time.RFC3339),
-			"active":        isActive,
+			"node_id":         nodeID,
+			"message_count":   messageCount,           // Only actual communication messages
+			"last_activity":   lastActivity.Format(time.RFC3339),
+			"active":          isActive,
+			"cpu_usage":       cpuUsage,              // Separate CPU monitoring data
+			"cpu_last_update": cpuTimestamp.Format(time.RFC3339),
 		}
 		totalMessages += messageCount
 	}
 	
 	return map[string]interface{}{
 		"nodes":          nodeStats,
-		"total_messages": totalMessages,
+		"total_messages": totalMessages,  // Only actual communication, no CPU reports
 		"active_nodes":   activeNodes,
 		"last_updated":   time.Now(),
 		"source":         "southbound-grpc-real",

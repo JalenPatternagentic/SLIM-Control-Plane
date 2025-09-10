@@ -115,19 +115,100 @@ services:
       start_period: 15s
     restart: unless-stopped
 
-  # SLIM Web UI - Dashboard connecting to both services
+  # SLIM Web UI - Default Dashboard (index.html)
   ui:
     build:
       context: ./ui
       dockerfile: Dockerfile
     image: slim-ui:latest
-    container_name: slim-ui
+    container_name: slim-ui-default
     ports:
-      - "3000:3000"    # Web Dashboard
+      - "3000:3000"    # Default Dashboard (index.html)
     environment:
       - CONTROL_PLANE_URL=http://control-plane:8080
       - WORLDMAP_API_URL=http://worldmap-service:8081
       - NODE_ENV=development
+    networks:
+      - slim-network
+    depends_on:
+      - control-plane
+      - worldmap-service
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # SLIM Web UI - Complete Dashboard (index-complete.html)
+  ui-complete:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    image: slim-ui:latest
+    container_name: slim-ui-complete
+    ports:
+      - "3004:3000"    # Complete Dashboard (index-complete.html)
+    environment:
+      - CONTROL_PLANE_URL=http://control-plane:8080
+      - WORLDMAP_API_URL=http://worldmap-service:8081
+      - NODE_ENV=development
+      - UI_FILE=index-complete.html
+    networks:
+      - slim-network
+    depends_on:
+      - control-plane
+      - worldmap-service
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # SLIM Web UI - Advanced Dashboard (index-advanced.html)
+  ui-advanced:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    image: slim-ui:latest
+    container_name: slim-ui-advanced
+    ports:
+      - "3005:3000"    # Advanced Dashboard (index-advanced.html)
+    environment:
+      - CONTROL_PLANE_URL=http://control-plane:8080
+      - WORLDMAP_API_URL=http://worldmap-service:8081
+      - NODE_ENV=development
+      - UI_FILE=index-advanced.html
+    networks:
+      - slim-network
+    depends_on:
+      - control-plane
+      - worldmap-service
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # SLIM Web UI - Clean Dashboard (index-clean.html)
+  ui-clean:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    image: slim-ui:latest
+    container_name: slim-ui-clean
+    ports:
+      - "3006:3000"    # Clean Dashboard (index-clean.html)
+    environment:
+      - CONTROL_PLANE_URL=http://control-plane:8080
+      - WORLDMAP_API_URL=http://worldmap-service:8081
+      - NODE_ENV=development
+      - UI_FILE=index-clean.html
     networks:
       - slim-network
     depends_on:

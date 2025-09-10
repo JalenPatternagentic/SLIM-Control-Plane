@@ -45,8 +45,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Serve static files
-  let filePath = req.url === '/' ? '/index.html' : req.url;
+  // Serve static files - always serve index.html for root
+  let filePath;
+  if (req.url === '/') {
+    filePath = '/index.html';  // Always serve our enhanced index.html
+  } else {
+    filePath = req.url;  // Direct file access
+  }
   filePath = path.join(__dirname, filePath);
 
   // Security check - prevent directory traversal
@@ -140,7 +145,7 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`✅ SLIM UI Server (Real Data Only) running at http://0.0.0.0:${PORT}`);
-  console.log(`📂 Serving index-clean.html with live AWS integration`);
+  console.log(`📂 Serving enhanced index.html with real-time performance monitoring`);
   console.log(`🔄 All API calls proxied to AWS Control Plane at ${awsApiHost}:${awsApiPort}`);
   console.log(`🚫 No mock data - 100% real-time AWS ECS integration`);
   console.log('');
