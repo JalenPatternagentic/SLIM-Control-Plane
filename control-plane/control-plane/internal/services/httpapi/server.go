@@ -238,8 +238,9 @@ func (s *HTTPAPIServer) handleNodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	
-	// SLIM Standard: In original SLIM architecture, gRPC registered nodes ARE the data plane nodes
-	dataPlaneNodes := []map[string]interface{}{} // No separate HTTP discovery needed
+	// HYBRID DISCOVERY: Get agents from BOTH Data Plane + Direct Registration
+	log.Printf("🔍 Discovering agents from SLIM Data Plane + Direct Registration...")
+	dataPlaneNodes := s.queryDataPlaneController()
 	
 	// Get message statistics from southbound service
 	var messageStats map[string]interface{}
@@ -247,7 +248,7 @@ func (s *HTTPAPIServer) handleNodes(w http.ResponseWriter, r *http.Request) {
 		messageStats = s.sbService.GetMessageStatistics()
 	}
 	
-	// Also get any directly registered nodes (enhanced support)
+	// Enhanced support: Also get directly registered nodes (for monitoring features)
 	var registeredNodes []map[string]interface{}
 	if s.nbService != nil {
 		ctx := context.Background()

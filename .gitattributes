@@ -1,0 +1,65 @@
+# SLIM Control Plane Git Attributes
+# Defines how Git should handle different file types
+
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Source code
+*.go text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+
+# Configuration files
+*.conf text eol=lf
+*.config text eol=lf
+*.env text eol=lf
+Dockerfile text eol=lf
+Makefile text eol=lf
+
+# Shell scripts
+*.sh text eol=lf
+
+# Protocol buffers
+*.proto text eol=lf
+*.pb.go text eol=lf linguist-generated=true
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+
+# Archives
+*.zip binary
+*.tar binary
+*.gz binary
+*.bz2 binary
+*.7z binary
+
+# Executables
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+
+# Documentation
+*.pdf binary
+
+# Language detection overrides
+*.md linguist-documentation
+docs/** linguist-documentation
+examples/** linguist-documentation
+*.proto linguist-language=Protocol-Buffer

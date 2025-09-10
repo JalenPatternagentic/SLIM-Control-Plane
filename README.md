@@ -2,37 +2,64 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Docker](https://img.shields.io/badge/Docker-Enabled-blue.svg)](https://www.docker.com/)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-Ready-green.svg)](https://kubernetes.io/)
+[![AWS](https://img.shields.io/badge/AWS-ECS%20Ready-orange.svg)](https://aws.amazon.com/ecs/)
 [![gRPC](https://img.shields.io/badge/gRPC-Enabled-lightgrey.svg)](https://grpc.io/)
 
-**SLIM (Secure Low-latency Infrastructure Messaging)** is a production-ready control plane for managing distributed AI agents with real-time performance monitoring, enterprise asset management, and comprehensive AWS integration.
+**SLIM Control Plane** extends the standard SLIM protocol with enterprise monitoring, real-time performance dashboards, and comprehensive AWS integration for production-ready distributed agent management.
 
-## 🚀 Quick Start
+## ⚡ **Quick Start (5 Minutes)**
 
 ```bash
-# Clone and start the complete system
+# 1. Start the complete system
 git clone <repository-url>
 cd SLIM-Control-Plane
 docker-compose up --build
 
-# Access dashboards
-open http://localhost:3000    # Main Dashboard
-open http://localhost:8080    # Control Plane API
-open http://localhost:8081    # AWS World Map
+# 2. Verify services (wait 60 seconds)
+curl http://localhost:8080/api/health    # Control Plane ✅
+curl http://localhost:3000               # Dashboard ✅
+
+# 3. Start live agents with monitoring
+cd pa-slim-agents/agentic_agents
+python question_agent_local.py          # Terminal 1
+python answer_agent_local.py            # Terminal 2
+
+# 4. View real-time monitoring
+open http://localhost:3000               # Main Dashboard
+open http://localhost:8081               # AWS World Map
 ```
 
-## 📋 Table of Contents
+## 📚 **Documentation**
 
+### **📖 Start Here**
+- **[🚀 Getting Started](GETTING_STARTED.md)** - Complete 5-minute setup guide
+- **[🏗️ Architecture](docs/ARCHITECTURE.md)** - System design and component relationships
+- **[🔧 What Control Plane Does](CONTROL_PLANE_EXPLANATION_FOR_DEMO.md)** - Clear explanation of functionality
+
+### **🤖 Agent Development**
+- **[📦 Agent Dependencies](AGENT_DEPENDENCIES_SIMPLE.md)** - What you need to create agents
+- **[🔄 Integrating Existing Agents](docs/examples/INTEGRATING_EXISTING_AGENTS.md)** - Add monitoring to your agents
+- **[📝 Agent Requirements](NEW_AGENT_REQUIREMENTS.md)** - Creating new agents from scratch
+
+### **🚀 Deployment & Operations**
+- **[💻 Local Development](docs/deployment/LOCAL_SETUP.md)** - Detailed development setup
+- **[☁️ AWS Deployment](docs/deployment/AWS_DEPLOYMENT.md)** - Production ECS deployment
+- **[🛠️ Troubleshooting](docs/TROUBLESHOOTING.md)** - Common issues and solutions
+
+### **📡 Technical Reference**
+- **[🔌 API Reference](docs/api/API_REFERENCE.md)** - Complete HTTP and gRPC API documentation
+- **[💻 Development Guide](docs/DEVELOPMENT.md)** - Contributing and extending the system
+- **[🔍 Protocol Analysis](PROTOCOL_COMPLIANCE_ANALYSIS.md)** - SLIM protocol compliance details
+
+## 📋 **Table of Contents**
+
+- [What This System Provides](#-what-this-system-provides)
 - [Architecture Overview](#-architecture-overview)
-- [Features](#-features)
-- [Quick Start](#-quick-start)
-- [Local Development](#-local-development)
-- [AWS Deployment](#-aws-deployment)
-- [Kubernetes Deployment](#-kubernetes-deployment)
-- [API Documentation](#-api-documentation)
-- [Agent Development](#-agent-development)
-- [Monitoring & Observability](#-monitoring--observability)
-- [Contributing](#-contributing)
+- [Quick Demo](#-quick-demo)
+- [Agent Integration](#-agent-integration)
+- [Deployment Options](#-deployment-options)
+- [API Access](#-api-access)
+- [Enterprise Features](#-enterprise-features)
 
 ## 🏗️ Architecture Overview
 
